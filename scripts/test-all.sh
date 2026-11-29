@@ -3,7 +3,8 @@
 # written into docs/realtest/ in the source code, and at the end an offer
 # to upload them (git commit and push). From a Windows terminal:
 #
-#   scripts\test-all.bat              English (enwiki)
+#   scripts\test-all.bat              English (enwiki), every step
+#   scripts\test-all.bat studies      only some steps: unit readers realtest studies
 #   set WIKI=simplewiki & scripts\test-all.bat
 #
 # It uses the test folder (NABU-test beside the source code, or the one
@@ -52,10 +53,12 @@ step() { # name, command...
 	printf '%-44s %-14s %dm%02ds\n' "$name" "$res" $((took/60)) $((took%60)) | tee -a "$SUM"
 }
 
-step "1. unit tests" "$GO" test ./...
-step "2. new readers against the old, on real articles" "$GO" test ./internal/wikitext ./internal/dump -run 'ScannersOnReal|FastPageReal' -v
-step "3. realtest (NABU itself)" bash scripts/realtest.sh
-step "4. studies of the search index" "$GO" test ./internal/fulltext -run 'StudySize|StudySearch|StudySnippets|StudyBuild|StudyWords|StudyTitleVocab' -v -timeout 4h
+WANT=" ${*:-unit readers realtest studies} "
+want() { case "$WANT" in *" $1 "*) return 0 ;; esac; return 1; }
+want unit && step "1. unit tests" "$GO" test ./...
+want readers && step "2. new readers against the old, on real articles" "$GO" test ./internal/wikitext ./internal/dump -run 'ScannersOnReal|FastPageReal' -v
+want realtest && step "3. realtest (NABU itself)" bash scripts/realtest.sh
+want studies && step "4. studies of the search index" "$GO" test ./internal/fulltext -run 'StudySize|StudySearch|StudySnippets|StudyBuild|StudyWords|StudyTitleVocab' -v -timeout 4h
 
 echo
 echo "=== summary ==="

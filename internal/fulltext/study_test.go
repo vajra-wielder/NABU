@@ -37,6 +37,7 @@ import (
 	"time"
 
 	"github.com/vajra-wielder/nabu/internal/dump"
+	"github.com/vajra-wielder/nabu/internal/sysutil"
 	"github.com/vajra-wielder/nabu/internal/testfolder"
 	"github.com/vajra-wielder/nabu/internal/wikitext"
 )
@@ -58,6 +59,7 @@ func studyBooks(t *testing.T) []studyBook {
 	if root == "" {
 		t.Skip("run with -run Study... (uses the NABU-test folder beside the source code, or NABU_STUDY)")
 	}
+	t.Cleanup(sysutil.KeepAwake()) // studies of English take a while: no sleeping meanwhile
 	root = strings.Trim(root, `"`)
 	eds, _ := dump.Scan(filepath.Join(root, "wikipedia"))
 	var out []studyBook
@@ -318,6 +320,10 @@ func TestStudySize(t *testing.T) {
 		}
 		bands := []*band{{1, 1, 0, 0, 0, 0}, {2, 2, 0, 0, 0, 0}, {3, 4, 0, 0, 0, 0}, {5, 16, 0, 0, 0, 0}, {17, 256, 0, 0, 0, 0},
 			{257, 4096, 0, 0, 0, 0}, {4097, 65536, 0, 0, 0, 0}, {65537, 1 << 31, 0, 0, 0, 0}}
+		// Other ways of writing the lists (codings) were compared once
+		// (docs/realtest: format 3 was chosen); with SIZE_CODINGS=1 they
+		// are again. On English that takes hours.
+		withCodings := os.Getenv("SIZE_CODINGS") != ""
 		alt := make([]int64, len(codings))
 		var tfCount [4]int64
 		var termBytes, digitTerms, digitHapax, longTerms, nonLatin int64
@@ -374,6 +380,9 @@ func TestStudySize(t *testing.T) {
 			}
 			_ = tm
 			for i, c := range codings {
+				if !withCodings {
+					break
+				}
 				alt[i] += c.size(dm, tb)
 			}
 		})
@@ -400,8 +409,13 @@ func TestStudySize(t *testing.T) {
 		}
 		r.f("weights (once/twice/3-5/more): %.1f%% %.1f%% %.1f%% %.1f%%, %.2f bits of information each (2 kept)",
 			100*float64(tfCount[0])/float64(tot), 100*float64(tfCount[1])/float64(tot), 100*float64(tfCount[2])/float64(tot), 100*float64(tfCount[3])/float64(tot), ent)
-		r.f("the postings written other ways:")
+		if withCodings {
+			r.f("the postings written other ways:")
+		}
 		for i, c := range codings {
+			if !withCodings {
+				break
+			}
 			r.f("  %-62s %12s  %+6.1f%%", c.name, mb(alt[i]), 100*float64(alt[i]-alt[0])/float64(alt[0]))
 		}
 		r.f("dictionary: %d words, %s of letters (%.1f a word); with digits %d (%d in one article only); over 15 letters %d; not Latin letters %d",

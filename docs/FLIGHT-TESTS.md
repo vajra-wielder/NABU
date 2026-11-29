@@ -61,4 +61,5 @@ old ones on real articles, `realtest` (NABU itself: drive check, searches, 3,000
 articles) and the studies of the search index. English takes about an hour. Everything
 lands in `docs/realtest/` (the summary in `test-all-enwiki.txt`), and at the end it
 offers to upload the results (git commit and push). `scripts\realtest.bat` runs the
-real test alone; `set WIKI=simplewiki` first tests another wiki.
+real test alone; `scripts\test-all.bat studies` (or `unit`, `readers`, `realtest`) runs only
+those steps; `set WIKI=simplewiki` first tests another wiki.
