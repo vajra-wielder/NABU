@@ -320,8 +320,8 @@ func (ts *titleSets) admit(w string, c Case, afterBreak bool, lang string) bool 
 	if len(ts.words.h) == 0 {
 		return true
 	}
-	if c != Lower && !afterBreak {
-		return true
+	if c != Lower && !afterBreak && !hexCode(w) && !(c == Caps && strings.ContainsAny(w, "0123456789")) {
+		return true // a name; not a colour code ("#FFCC99") or a code in capitals ("RS226")
 	}
 	if strings.Trim(w, "0123456789") == "" {
 		return true
@@ -456,3 +456,17 @@ var basicWords = func() map[string]bool {
 	}
 	return m
 }()
+
+// hexCode reports a colour as tables write it: 3 or 6 hexadecimal digits
+// ("ffcc99", "eee").
+func hexCode(w string) bool {
+	if len(w) != 3 && len(w) != 6 && len(w) != 8 {
+		return false
+	}
+	for i := 0; i < len(w); i++ {
+		if !(w[i] >= '0' && w[i] <= '9' || w[i] >= 'a' && w[i] <= 'f') {
+			return false
+		}
+	}
+	return true
+}

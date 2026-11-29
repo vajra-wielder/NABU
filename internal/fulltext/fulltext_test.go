@@ -482,6 +482,11 @@ func TestAdmit(t *testing.T) {
 		{"1876", Lower, false, true},
 		{"bleeding", Lower, false, true}, // survival
 		{"colspan", Lower, false, false},
+		{"ffcc99", Caps, false, false}, // a colour code in a table
+		{"dcdcdc", Caps, false, false},
+		{"rs226", Caps, false, false},   // a code in capitals
+		{"nasa", Caps, false, true},     // an abbreviation in capitals
+		{"decade", Lower, false, false}, // hexadecimal letters, but not a title word here
 	} {
 		if got := ts.admit(c.w, c.c, c.brk, "en"); got != c.admit {
 			t.Errorf("admit(%q) = %v", c.w, got)
