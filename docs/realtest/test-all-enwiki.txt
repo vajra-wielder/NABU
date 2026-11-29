@@ -1,6 +1,6 @@
-NABU tests on real data, enwiki, 2026-11-28 07:56Z, MINGW64_NT-10.0-26300
-source code at 1043e39 One command for every test on real data; results kept in the source code
-1. unit tests                                FAIL (exit 1)  0m39s
-2. new readers against the old, on real articles PASS           0m46s
-3. realtest (NABU itself)                    PASS           32m07s
-4. studies of the search index               PASS           5m56s
+NABU tests on real data, enwiki, 2026-11-28 11:54Z, MINGW64_NT-10.0-26300
+source code at 411920c --rebuild rebuilds; the word rules an index was built with are recorded; Windows test fixes
+1. unit tests                                PASS           0m24s
+2. new readers against the old, on real articles PASS           0m03s
+3. realtest (NABU itself)                    PASS           12m14s
+4. studies of the search index               FAIL (exit 1)  960m41s
