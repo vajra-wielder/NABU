@@ -81,6 +81,11 @@ type Meta struct {
 	Sources   []dump.Source `json:"sources"`
 	Built     time.Time     `json:"built"`
 	Seconds   float64       `json:"seconds"`
+	// Phases: the seconds of each part of the build (titles: reading the
+	// titles; reading: the articles; merging: the runs into the lists;
+	// writing: the rest), and Runs: how many runs were merged.
+	Phases map[string]float64 `json:"phases,omitempty"`
+	Runs   int                `json:"runs,omitempty"`
 }
 
 // Progress reports streams processed out of the total.
@@ -92,6 +97,7 @@ type Options struct {
 	MemBudget int // bytes for postings before spilling to disk
 	Progress  Progress
 	Stop      <-chan struct{} // closed to abandon the build
+	Every     int             // studies: read only every Every-th bundle (0: all)
 }
 
 type docOut struct {
@@ -157,6 +163,8 @@ func Build(rd *dump.Reader, out, tmpDir string, opt Options) error {
 	lang := Lang(rd.Files.DB, site)
 	rules := NewRules(Stopwords(lang), CapitalNames(lang))
 	titles := newTitleSets(rd.Index, rules)
+	b.phases = map[string]float64{"titles": time.Since(start).Seconds()}
+	readStart := time.Now()
 	total := rd.Index.StreamCount()
 	jobs := make(chan uint32, opt.Workers*2)
 	results := make(chan streamResult, opt.Workers*2)
@@ -173,6 +181,9 @@ func Build(rd *dump.Reader, out, tmpDir string, opt Options) error {
 	go func() {
 		defer close(jobs)
 		for s := 0; s < total; s++ {
+			if opt.Every > 1 && s%opt.Every != 0 {
+				continue
+			}
 			select {
 			case jobs <- uint32(s):
 			case <-opt.Stop:
@@ -186,6 +197,10 @@ func Build(rd *dump.Reader, out, tmpDir string, opt Options) error {
 	// follow the dump.
 	pending := map[uint32]streamResult{}
 	next := uint32(0)
+	step := uint32(1)
+	if opt.Every > 1 {
+		step = uint32(opt.Every)
+	}
 	var firstErr error
 	for res := range results {
 		pending[res.stream] = res
@@ -195,7 +210,7 @@ func Build(rd *dump.Reader, out, tmpDir string, opt Options) error {
 				break
 			}
 			delete(pending, next)
-			next++
+			next += step
 			if r.err != nil && firstErr == nil {
 				firstErr = fmt.Errorf("stream %d: %w", r.stream, r.err)
 			}
@@ -217,12 +232,13 @@ func Build(rd *dump.Reader, out, tmpDir string, opt Options) error {
 	if firstErr != nil {
 		return firstErr
 	}
-	if int(next) != total {
+	if int(next) < total {
 		return errors.New("fulltext: not every stream was read")
 	}
 	if err := b.docs.Flush(); err != nil {
 		return err
 	}
+	b.phases["reading"] = time.Since(readStart).Seconds()
 	b.lang = lang
 	meta := &Meta{Rules: WordRules, Version: buildVersion, Lang: lang, Stopwords: Stopwords(lang), Capital: CapitalNames(lang), Docs: int(b.ndocs), Geo: len(b.geo), Sources: dump.SourcesOf(rd.Files), Built: time.Now().UTC()}
 	tmpOut := out + ".tmp"
@@ -353,6 +369,7 @@ type ftsBuilder struct {
 	lang string
 
 	flushing chan error // the run being written, if any
+	phases   map[string]float64
 
 	oneWord map[string]bool // one-word titles of articles that are not disambiguation pages
 }
@@ -411,7 +428,12 @@ func (b *ftsBuilder) addStream(docs []docOut) error {
 // background: the workers go on reading meanwhile (they used to wait, 90
 // times in a build of English). One run is written at a time.
 func (b *ftsBuilder) flush() error {
-	if err := b.waitFlush(); err != nil {
+	w := time.Now()
+	err := b.waitFlush()
+	if b.phases != nil {
+		b.phases["waiting for runs"] += time.Since(w).Seconds()
+	}
+	if err != nil {
 		return err
 	}
 	if len(b.batch) == 0 {
@@ -539,6 +561,7 @@ func (b *ftsBuilder) write(path string, docsTmp *os.File, meta *Meta, start time
 	uv := func(v uint64) { write(tmp[:binary.PutUvarint(tmp[:], v)]) }
 	write([]byte(ftsMagic))
 
+	mergeStart := time.Now()
 	// Merge the runs term by term, writing postings as we go.
 	var h cursorHeap
 	for _, name := range b.runs {
@@ -639,6 +662,8 @@ func (b *ftsBuilder) write(path string, docsTmp *os.File, meta *Meta, start time
 	}
 	meta.Terms = len(dict)
 
+	b.phases["merging"] = time.Since(mergeStart).Seconds()
+	restStart := time.Now()
 	// Dictionary blocks and their directory.
 	dictOff := pos
 	var blockOffs []int64
@@ -746,6 +771,8 @@ func (b *ftsBuilder) write(path string, docsTmp *os.File, meta *Meta, start time
 	}
 
 	metaOff := pos
+	b.phases["writing"] = time.Since(restStart).Seconds()
+	meta.Phases, meta.Runs = b.phases, len(b.runs)
 	meta.Seconds = time.Since(start).Seconds()
 	mj, _ := json.Marshal(meta)
 	write(mj)
