@@ -1,3 +1,3 @@
-NABU tests on real data, enwiki, 2026-11-29 10:52Z, MINGW64_NT-10.0-26300
-source code at 1f15464 Studies: no codings comparison by default (hours on English), keep the computer awake; test-all runs single steps
-4. studies of the search index               PASS           3m55s
+NABU tests on real data, enwiki, 2026-11-30 06:40Z, MINGW64_NT-10.0-26300
+source code at 0030788 Colour codes and codes in capitals are not names
+4. studies of the search index               PASS           2m06s
