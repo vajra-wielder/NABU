@@ -125,6 +125,13 @@ func prepareFullText(d *drive.Layout, f *dump.Files, rebuild bool) error {
 		return err
 	}
 	fmt.Printf("%s: search inside articles built in %s\n", f.Key(), took)
+	if ix, err := fulltext.Open(out, f); err == nil {
+		ph := ix.Meta.Phases
+		ix.Close()
+		fmt.Printf("  of which: reading the titles %s, the articles %s (%s waiting for word lists to be written), merging %d runs %s, writing %s\n",
+			timer.Elapsed(secs(ph["titles"])), timer.Elapsed(secs(ph["reading"])), timer.Elapsed(secs(ph["waiting for runs"])),
+			ix.Meta.Runs, timer.Elapsed(secs(ph["merging"])), timer.Elapsed(secs(ph["writing"])))
+	}
 	return nil
 }
 
@@ -607,3 +614,5 @@ func cmdCheck(args []string) error {
 	}
 	return nil
 }
+
+func secs(s float64) time.Duration { return time.Duration(s * float64(time.Second)) }

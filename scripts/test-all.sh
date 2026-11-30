@@ -58,7 +58,7 @@ want() { case "$WANT" in *" $1 "*) return 0 ;; esac; return 1; }
 want unit && step "1. unit tests" "$GO" test ./...
 want readers && step "2. new readers against the old, on real articles" "$GO" test ./internal/wikitext ./internal/dump -run 'ScannersOnReal|FastPageReal' -v
 want realtest && step "3. realtest (NABU itself)" bash scripts/realtest.sh
-want studies && step "4. studies of the search index" "$GO" test ./internal/fulltext -run 'StudySize|StudySearch|StudySnippets|StudyBuild|StudyWords|StudyTitleVocab' -v -timeout 4h
+want studies && step "4. studies of the search index" "$GO" test ./internal/fulltext -run 'StudySize|StudySearch|StudySnippets|StudyBuild|StudyBuildPhases|StudyWords|StudyTitleVocab' -v -timeout 4h
 
 echo
 echo "=== summary ==="

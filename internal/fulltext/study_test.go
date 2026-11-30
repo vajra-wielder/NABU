@@ -18,6 +18,8 @@ package fulltext
 //	TestStudyWords      kinds of words and the room each takes; headings
 //	TestStudyTitleVocab what titles name: words in no title, titles of 2-4
 //	                    words in the text
+//	TestStudyBuildPhases builds from every 20th bundle with all a build
+//	                    does: each phase, the memory, multiplied up
 //	TestStudyNewFormat  builds the index again beside the one there and
 //	                    compares (NABU_STUDY_REBUILD=1; as long as a build)
 //
@@ -1151,6 +1153,64 @@ func TestStudyTitleVocab(t *testing.T) {
 				n, allN, allP, 100*allP/float64(ix.Meta.Postings), narrowN, narrowP, 100*narrowP/float64(ix.Meta.Postings))
 			r.f("    the commonest: %s", strings.Join(tl, ", "))
 		}
+		r.save(b.files.DB)
+	}
+}
+
+// TestStudyBuildPhases builds the index of every 20th bundle (5% of the
+// dump: a few minutes for English) with everything a build does, and
+// reports each phase and the memory, multiplied up to the whole dump,
+// next to what the estimate before a build says.
+func TestStudyBuildPhases(t *testing.T) {
+	for _, b := range studyBooks(t) {
+		r := &report{t: t, name: "build phases"}
+		const every = 20
+		est, _ := Estimate(b.rd, 3*time.Second)
+		dir := filepath.Join(filepath.Dir(b.path), ".study-build")
+		os.RemoveAll(dir)
+		defer os.RemoveAll(dir)
+		out := filepath.Join(dir, "sample.nfts")
+		var before, after runtime.MemStats
+		runtime.ReadMemStats(&before)
+		peak := uint64(0)
+		stopPeak := make(chan struct{})
+		go func() {
+			for {
+				select {
+				case <-stopPeak:
+					return
+				case <-time.After(time.Second):
+					var m runtime.MemStats
+					runtime.ReadMemStats(&m)
+					if m.HeapAlloc > peak {
+						peak = m.HeapAlloc
+					}
+				}
+			}
+		}()
+		start := time.Now()
+		if err := Build(b.rd, out, filepath.Join(dir, "tmp"), Options{Every: every, MemBudget: 128 << 20}); err != nil {
+			t.Fatal(err)
+		}
+		took := time.Since(start)
+		close(stopPeak)
+		runtime.ReadMemStats(&after)
+		ix, err := Open(out, nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		ph := ix.Meta.Phases
+		ix.Close()
+		gc := after.PauseTotalNs - before.PauseTotalNs
+		r.f("%s: built from every %dth bundle in %s (%d articles, %d postings, %d runs); GC %d cycles, %.1f%% of the CPU, heap at most %d MB",
+			b.files.Key(), every, took.Round(time.Second), ix.Meta.Docs, ix.Meta.Postings, ix.Meta.Runs, after.NumGC-before.NumGC, 100*after.GCCPUFraction, peak>>20)
+		_ = gc
+		scaled := func(k string, scale float64) time.Duration { return time.Duration(ph[k] * scale * float64(time.Second)) }
+		whole := scaled("titles", 1) + scaled("reading", every) + scaled("merging", every) + scaled("writing", every)
+		r.f("  phases: titles %s, reading %s (waiting for runs %s), merging %s, writing %s",
+			scaled("titles", 1).Round(time.Second), scaled("reading", 1).Round(time.Second), scaled("waiting for runs", 1).Round(time.Second), scaled("merging", 1).Round(time.Second), scaled("writing", 1).Round(time.Second))
+		r.f("  the whole dump, multiplied up: about %s (titles once, the rest x%d); the estimate before a build says %s",
+			whole.Round(time.Second), every, est.Round(time.Second))
 		r.save(b.files.DB)
 	}
 }
