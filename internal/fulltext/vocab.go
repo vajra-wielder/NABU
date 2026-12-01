@@ -196,20 +196,8 @@ func keepWord(t, lang string, df, titleDocs uint32) bool {
 // phraseKey is the term of a pair of words.
 func phraseKey(a, b string) string { return gramKey([]string{a, b}) }
 
-// phraseHash is FNV-1a of "a b", without allocating: it is asked for
-// every pair of words of every article.
-func phraseHash(a, b string) uint64 {
-	const prime = 1099511628211
-	h := uint64(14695981039346656037)
-	for i := 0; i < len(a); i++ {
-		h = (h ^ uint64(a[i])) * prime
-	}
-	h = (h ^ ' ') * prime
-	for i := 0; i < len(b); i++ {
-		h = (h ^ uint64(b[i])) * prime
-	}
-	return h
-}
+// phraseHash is the hash of a pair of words.
+func phraseHash(a, b string) uint64 { return gramHash([]string{a, b}) }
 
 // phraseSet holds the pairs of words that are titles, as sorted hashes,
 // with where each run of the top 16 bits starts, so a lookup searches a
@@ -283,7 +271,7 @@ func newTitleSets(ix *dump.Index, rules Rules) *titleSets {
 			}
 		})
 		for _, w := range ws {
-			words = append(words, gramHash([]string{w}))
+			words = append(words, wordHash(w))
 		}
 		if n := len(ws); n >= 2 && n <= maxGram {
 			grams[n] = append(grams[n], gramHash(ws))
@@ -299,11 +287,11 @@ func newTitleSets(ix *dump.Index, rules Rules) *titleSets {
 
 // titleWord reports whether w, or a form of it, is a word of a title.
 func (ts *titleSets) titleWord(w, lang string) bool {
-	if ts.words.hasHash(gramHash([]string{w})) {
+	if ts.words.hasHash(wordHash(w)) {
 		return true
 	}
 	for _, f := range formsOf(w, lang)[1:] {
-		if ts.words.hasHash(gramHash([]string{f})) {
+		if ts.words.hasHash(wordHash(f)) {
 			return true
 		}
 	}
@@ -409,19 +397,37 @@ var pairLittle = func() map[string]bool {
 	return m
 }()
 
-// gramHash is the hash of a sequence of words, as phraseHash for two.
-func gramHash(ws []string) uint64 {
+// wordHash is FNV-1a of a word.
+func wordHash(w string) uint64 {
 	const prime = 1099511628211
 	h := uint64(14695981039346656037)
-	for i, w := range ws {
-		if i > 0 {
-			h = (h ^ ' ') * prime
-		}
-		for k := 0; k < len(w); k++ {
-			h = (h ^ uint64(w[k])) * prime
-		}
+	for k := 0; k < len(w); k++ {
+		h = (h ^ uint64(w[k])) * prime
 	}
 	return h
+}
+
+// gramOf combines the hashes of a sequence of words: a build hashes each
+// word of an article once and combines them for every title of 2-4 words
+// that could end there, instead of hashing the words again for each.
+func gramOf(hs []uint64) uint64 {
+	h := uint64(0x9E3779B97F4A7C15)
+	for _, w := range hs {
+		h = (h<<17 | h>>47) ^ w
+		h *= 0xBF58476D1CE4E5B9
+		h ^= h >> 31
+	}
+	return h
+}
+
+// gramHash is the hash of a sequence of words.
+func gramHash(ws []string) uint64 {
+	var buf [maxGram]uint64
+	hs := buf[:0]
+	for _, w := range ws {
+		hs = append(hs, wordHash(w))
+	}
+	return gramOf(hs)
 }
 
 func (s phraseSet) hasHash(h uint64) bool {

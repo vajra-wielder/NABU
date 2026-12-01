@@ -468,7 +468,7 @@ func TestTokenizeBreaks(t *testing.T) {
 // A title vocabulary: title words, names written with a capital, numbers
 // and survival words are indexed; other words are not.
 func TestAdmit(t *testing.T) {
-	ts := &titleSets{words: newPhraseSet([]uint64{gramHash([]string{"desert"}), gramHash([]string{"city"})})}
+	ts := &titleSets{words: newPhraseSet([]uint64{wordHash("desert"), wordHash("city")})}
 	for _, c := range []struct {
 		w     string
 		c     Case

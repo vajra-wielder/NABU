@@ -116,7 +116,8 @@ func prepareFullText(d *drive.Layout, f *dump.Files, rebuild bool) error {
 	fmt.Printf("%s: reading the titles first...\n", f.Key())
 	titles := fulltext.ReadTitles(rd)
 	if est, ok := fulltext.Estimate(rd, 5*time.Second, titles); ok {
-		fmt.Printf("%s: search inside articles will take about %s more on this computer (timed on a sample of the dump)\n", f.Key(), timer.Elapsed(est))
+		fmt.Printf("%s: search inside articles will take about %s more on this computer at full speed (timed on a few seconds of the work);\n"+
+			"  a laptop slows down as it heats up and can take two or three times that (plugged in, in its best-performance power mode, it slows least)\n", f.Key(), timer.Elapsed(est))
 	}
 	tmp := d.Temp(f.Key() + "-fts")
 	pr := newProgress(f.Key() + ": search inside articles")

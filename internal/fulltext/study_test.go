@@ -1213,17 +1213,15 @@ func TestStudyBuildPhases(t *testing.T) {
 			scaled("titles", 1).Round(time.Second), scaled("reading", 1).Round(time.Second), scaled("waiting for runs", 1).Round(time.Second), scaled("merging", 1).Round(time.Second), scaled("writing", 1).Round(time.Second))
 		r.f("  the whole dump, multiplied up: about %s (titles once, the rest x%d); the estimate before a build says %s",
 			whole.Round(time.Second), every, est.Round(time.Second))
-		// How reading grows with workers: each worker with a reader of its
-		// own (as builds do now), and all sharing one (as before).
+		// How reading grows with workers.
 		ti := ReadTitles(b.rd)
 		site := b.rd.Site()
 		var line []string
 		for _, w := range []int{1, 2, 4, runtime.NumCPU()} {
-			own, _ := MeasureBuild(b.rd.Index, workerScan(b.rd, func(wr *dump.Reader, s uint32) { scanStream(wr, site, s, b.ix.rules, b.ix.Meta.Lang, ti.sets) }), w, 6*time.Second)
-			shared, _ := MeasureBuild(b.rd.Index, func() (func(uint32), func()) {
-				return func(s uint32) { scanStream(b.rd, site, s, b.ix.rules, b.ix.Meta.Lang, ti.sets) }, func() {}
-			}, w, 6*time.Second)
-			line = append(line, fmt.Sprintf("%d: %s (one shared reader: %s)", w, own.Round(time.Second), shared.Round(time.Second)))
+			est, _ := MeasureBuild(b.rd.Index, workerScan(b.rd, func(wr *dump.Reader, s uint32, admitted map[string]bool) {
+				scanStream(wr, site, s, b.ix.rules, b.ix.Meta.Lang, ti.sets, admitted)
+			}), w, 6*time.Second)
+			line = append(line, fmt.Sprintf("%d: %s", w, est.Round(time.Second)))
 		}
 		r.f("  reading the whole dump with 1, 2, 4 and all %d processors: %s", runtime.NumCPU(), strings.Join(line, ", "))
 		r.save(b.files.DB)

@@ -182,8 +182,9 @@ func Build(rd *dump.Reader, out, tmpDir string, opt Options) error {
 				wr = w
 				defer w.Close()
 			}
+			admitted := map[string]bool{}
 			for s := range jobs {
-				results <- scanStream(wr, site, s, rules, lang, titles)
+				results <- scanStream(wr, site, s, rules, lang, titles, admitted)
 			}
 		}()
 	}
@@ -272,13 +273,23 @@ func Lang(db string, site *dump.Siteinfo) string {
 	return strings.TrimSuffix(db, "wiki")
 }
 
-func scanStream(rd *dump.Reader, site *dump.Siteinfo, s uint32, rules Rules, lang string, titles *titleSets) streamResult {
+func scanStream(rd *dump.Reader, site *dump.Siteinfo, s uint32, rules Rules, lang string, titles *titleSets, admitted map[string]bool) streamResult {
 	pages, err := rd.StreamPages(s)
 	if err != nil {
 		return streamResult{stream: s, err: err}
 	}
 	res := streamResult{stream: s}
-	admitted := map[string]bool{} // words of this bundle indexed or not (a name aside)
+	// admitted: the words a worker has met, indexed or not (a name aside),
+	// kept from bundle to bundle (looking a word up in the titles' tables
+	// misses the processor's cache on English); emptied now and then.
+	if admitted == nil || len(admitted) > 1<<19 {
+		for k := range admitted {
+			delete(admitted, k)
+		}
+		if admitted == nil {
+			admitted = map[string]bool{}
+		}
+	}
 	for _, p := range pages {
 		if p.NS != dump.NSMain || p.Redirect != "" {
 			continue
@@ -286,11 +297,12 @@ func scanStream(rd *dump.Reader, site *dump.Siteinfo, s uint32, rules Rules, lan
 		counts := map[string]int{}
 		titled := map[string]bool{}
 		add := func(w int) func(string, Case, bool) {
-			var win []string // the last words, for titles of several words
+			var win []string   // the last words, for titles of several words
+			var winH []uint64 // their hashes
 			first := true
 			return func(t string, c Case, brk bool) {
 				if brk {
-					win = win[:0] // none across the end of a sentence or line
+					win, winH = win[:0], winH[:0] // none across the end of a sentence or line
 				}
 				afterBreak := brk || first
 				first = false
@@ -298,16 +310,16 @@ func scanStream(rd *dump.Reader, site *dump.Siteinfo, s uint32, rules Rules, lan
 					return // little words do not part a title: "bank of England"
 				}
 				if junk(t) {
-					win = win[:0]
+					win, winH = win[:0], winH[:0]
 					return
 				}
-				win = append(win, t)
+				win, winH = append(win, t), append(winH, wordHash(t))
 				if len(win) > maxGram {
-					win = win[1:]
+					win, winH = win[1:], winH[1:]
 				}
 				for n := 2; n <= len(win); n++ {
 					g := win[len(win)-n:]
-					if g[0] != g[1] && titles.grams[n].hasHash(gramHash(g)) {
+					if g[0] != g[1] && titles.grams[n].hasHash(gramOf(winH[len(winH)-n:])) {
 						counts[gramKey(g)] += w
 					}
 				}
@@ -892,7 +904,9 @@ func Estimate(rd *dump.Reader, d time.Duration, titles ...*Titles) (time.Duratio
 	site := rd.Site()
 	lang := Lang(rd.Files.DB, site)
 	rules := NewRules(Stopwords(lang), CapitalNames(lang))
-	reading, ok := MeasureBuild(rd.Index, workerScan(rd, func(wr *dump.Reader, s uint32) { scanStream(wr, site, s, rules, lang, t.sets) }), 0, d)
+	reading, ok := MeasureBuild(rd.Index, workerScan(rd, func(wr *dump.Reader, s uint32, admitted map[string]bool) {
+		scanStream(wr, site, s, rules, lang, t.sets, admitted)
+	}), 0, d)
 	if !ok {
 		return 0, false
 	}
@@ -907,13 +921,14 @@ func Estimate(rd *dump.Reader, d time.Duration, titles ...*Titles) (time.Duratio
 
 // workerScan makes, for each worker of MeasureBuild, a scan of its own
 // reader (see dump.Reader.Worker).
-func workerScan(rd *dump.Reader, scan func(wr *dump.Reader, s uint32)) func() (func(uint32), func()) {
+func workerScan(rd *dump.Reader, scan func(wr *dump.Reader, s uint32, admitted map[string]bool)) func() (func(uint32), func()) {
 	return func() (func(uint32), func()) {
 		wr := rd
 		closeIt := func() {}
 		if w, err := rd.Worker(); err == nil {
 			wr, closeIt = w, func() { w.Close() }
 		}
-		return func(s uint32) { scan(wr, s) }, closeIt
+		admitted := map[string]bool{}
+		return func(s uint32) { scan(wr, s, admitted) }, closeIt
 	}
 }
