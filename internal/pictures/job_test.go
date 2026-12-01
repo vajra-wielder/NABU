@@ -154,3 +154,105 @@ func TestRunBatchesAcrossStreams(t *testing.T) {
 	}
 	t.Logf("%d pictures, %d streams, %d requests %v", j.Missing, j.Streams, len(sizes), sizes)
 }
+
+// A job stopped midway (the computer asleep, NABU closed, the drive
+// pulled) and started again later downloads no kept picture again: it
+// goes on from where it saved its place, and a picture already kept is
+// not asked for even if the place saved is earlier. Only a picture being
+// downloaded at the moment it stopped (not kept yet) is asked for again.
+func TestRunResumesWithoutRefetching(t *testing.T) {
+	rd := spreadReader(t)
+	var mu sync.Mutex
+	got := map[string]int{}
+	ctx, stop := context.WithCancel(context.Background())
+	var srv *httptest.Server
+	srv = httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch {
+		case r.URL.Path == "/w/api.php":
+			var pages []string
+			for _, title := range strings.Split(r.URL.Query().Get("titles"), "|") {
+				name := strings.TrimPrefix(strings.ReplaceAll(title, "_", " "), "File:")
+				pages = append(pages, fmt.Sprintf(`{"title":"File:%s","imageinfo":[{"mime":"image/jpeg","thumburl":"%s/thumb/%s"}]}`,
+					name, srv.URL, strings.ReplaceAll(name, " ", "_")))
+			}
+			fmt.Fprintf(w, `{"query":{"pages":[%s]}}`, strings.Join(pages, ","))
+		case strings.HasPrefix(r.URL.Path, "/thumb/"):
+			mu.Lock()
+			got[r.URL.Path]++
+			n := 0
+			for _, c := range got {
+				n += c
+			}
+			mu.Unlock()
+			if n == 15 {
+				stop() // the computer goes to sleep
+			}
+			w.Write([]byte("JPEG:" + r.URL.Path))
+		}
+	}))
+	defer srv.Close()
+	host := strings.TrimPrefix(srv.URL, "https://")
+	dir := t.TempDir()
+	open := func() Stores {
+		w, _ := Open(filepath.Join(dir, "testwiki"))
+		c, _ := Open(filepath.Join(dir, Commons))
+		return Stores{Wiki: w, Shared: c}
+	}
+	st := open()
+	j := &Job{Mode: All, Dump: rd.Files.Key()}
+	err := Run(ctx, j, rd, st, NewFetcher(srv.Client(), "NABU/test"), host, nil, nil, func(Progress) {})
+	if err == nil {
+		t.Fatal("not stopped")
+	}
+	kept := map[string]bool{}
+	for i := 0; i < 40; i++ {
+		if name := fmt.Sprintf("Picture %d.jpg", i); st.Has(name) {
+			kept["/thumb/"+strings.ReplaceAll(name, " ", "_")] = true
+		}
+	}
+	if len(kept) < 10 {
+		t.Fatalf("only %d kept before stopping", len(kept))
+	}
+	st.Wiki.Close()
+	st.Shared.Close()
+	mu.Lock()
+	before := map[string]int{}
+	for p, n := range got {
+		before[p] = n
+	}
+	mu.Unlock()
+
+	// Later: NABU starts again with what was saved.
+	st = open()
+	defer st.Wiki.Close()
+	defer st.Shared.Close()
+	saved, err := LoadJob(st.Wiki.Dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := Run(context.Background(), saved, rd, st, NewFetcher(srv.Client(), "NABU/test"), host, nil, nil, func(Progress) {}); err != nil {
+		t.Fatal(err)
+	}
+	mu.Lock()
+	defer mu.Unlock()
+	if len(got) != 40 {
+		t.Fatalf("%d of 40 pictures downloaded", len(got))
+	}
+	again := 0
+	for p, n := range got {
+		if n > before[p] && kept[p] {
+			t.Errorf("%s was kept, and downloaded again", p)
+		}
+		if n > 1 {
+			again++
+		}
+	}
+	if again > 4 { // at most the pictures in flight when it stopped
+		t.Errorf("%d pictures downloaded twice", again)
+	}
+	for i := 0; i < 40; i++ {
+		if !st.Has(fmt.Sprintf("Picture %d.jpg", i)) {
+			t.Errorf("picture %d not kept", i)
+		}
+	}
+}
