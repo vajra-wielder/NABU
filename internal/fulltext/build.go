@@ -98,6 +98,7 @@ type Options struct {
 	Progress  Progress
 	Stop      <-chan struct{} // closed to abandon the build
 	Every     int             // studies: read only every Every-th bundle (0: all)
+	Titles    *Titles         // the titles, if read already (ReadTitles)
 }
 
 type docOut struct {
@@ -162,7 +163,12 @@ func Build(rd *dump.Reader, out, tmpDir string, opt Options) error {
 	site := rd.Site()
 	lang := Lang(rd.Files.DB, site)
 	rules := NewRules(Stopwords(lang), CapitalNames(lang))
-	titles := newTitleSets(rd.Index, rules)
+	var titles *titleSets
+	if opt.Titles != nil {
+		titles = opt.Titles.sets
+	} else {
+		titles = newTitleSets(rd.Index, rules)
+	}
 	b.phases = map[string]float64{"titles": time.Since(start).Seconds()}
 	readStart := time.Now()
 	total := rd.Index.StreamCount()
@@ -849,11 +855,49 @@ func containsNoSpace(s string) bool {
 	return false
 }
 
+// Titles are what titles name, read from a dump's title index: the
+// vocabulary of a build (ReadTitles), to be read once for an estimate
+// and the build after it.
+type Titles struct {
+	sets *titleSets
+	took time.Duration
+}
+
+// ReadTitles reads the titles of rd's dump (English: 19 million, about
+// two minutes).
+func ReadTitles(rd *dump.Reader) *Titles {
+	start := time.Now()
+	lang := Lang(rd.Files.DB, rd.Site())
+	sets := newTitleSets(rd.Index, NewRules(Stopwords(lang), CapitalNames(lang)))
+	return &Titles{sets: sets, took: time.Since(start)}
+}
+
 // Estimate measures how long building the index of rd's dump would take
-// on this computer (MeasureBuild), sampling for about d.
-func Estimate(rd *dump.Reader, d time.Duration) (time.Duration, bool) {
+// on this computer, sampling for about d: the titles are read (or given:
+// a build given the same does not read them again), then the articles of
+// a sample are read with them, as a build does, and the rest of a build
+// added. Measured on English: merging and writing took a tenth of the
+// time of reading; and without the titles a sample ran 1.6 times faster
+// than the build (its tables of words fit in the processor's cache).
+func Estimate(rd *dump.Reader, d time.Duration, titles ...*Titles) (time.Duration, bool) {
+	var t *Titles
+	if len(titles) > 0 && titles[0] != nil {
+		t = titles[0]
+	} else {
+		t = ReadTitles(rd)
+	}
 	site := rd.Site()
 	lang := Lang(rd.Files.DB, site)
 	rules := NewRules(Stopwords(lang), CapitalNames(lang))
-	return MeasureBuild(rd.Index, func(s uint32) { scanStream(rd, site, s, rules, lang, &titleSets{}) }, 0, d)
+	reading, ok := MeasureBuild(rd.Index, func(s uint32) { scanStream(rd, site, s, rules, lang, t.sets) }, 0, d)
+	if !ok {
+		return 0, false
+	}
+	took := time.Duration(0)
+	if len(titles) == 0 || titles[0] == nil {
+		took = t.took // read for this estimate: the build will read them again
+	} else {
+		took = 0 // already read, before the estimate
+	}
+	return took + time.Duration(float64(reading)*1.1), true
 }

@@ -72,6 +72,5 @@ func MeasureBuild(rd interface {
 	for s := 0; s < n; s++ {
 		all += rd.StreamBytes(uint32(s))
 	}
-	// Sorting and writing the index after reading: a few percent more.
-	return time.Duration(float64(took) * float64(all) / float64(bytes) * 1.05), true
+	return time.Duration(float64(took) * float64(all) / float64(bytes)), true
 }
