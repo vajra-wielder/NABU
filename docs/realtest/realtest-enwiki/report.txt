@@ -1,18 +1,19 @@
-NABU real-data test  2026-11-28 11:55Z  MINGW64_NT-10.0-26300  NABU dev (windows/amd64, go1.24.7)
+NABU real-data test  2026-11-30 12:18Z  MINGW64_NT-10.0-26300  NABU dev (windows/amd64, go1.24.7)
 drive /c/Users/Dev/Projects/NABU-test  wiki enwiki
 NABU folder: C:\Users\Dev\Projects\NABU-test
   enwiki  2026-11-01  1 file(s), 22.8 GB: Wikipedia, en, 23139728 pages (19357214 in main namespace), main page "Main Page"
-[prepare] PASS in 0.2 s
+[prepare] PASS in 0.4 s
     title index 463M, full-text 1.6G, dumps 23G
-[check] PASS in 353.6 s
-    enwiki-20261101: all 883890 bundles are intact (checked in 5 min).
+[check] PASS in 4319.2 s
+    enwiki-20261101: all 883890 bundles are intact (checked in 1 h 11 min).
 [startup] server answering after 0.4 s
-[titles] 20 requests, 0 failed, median 0.074s, max 0.203s
-[fulltext] 10 requests, 0 failed, median 0.068s, max 0.192s
-[long] 10 requests, 0 failed, median 0.083s, max 0.250s
-[odd] 14 requests, 0 failed, median 0.035s, max 0.228s
-[crawl] 3000 random articles, 0 failed, median 0.016s, max 0.397s, 0 over 2 s
-[failures] 0 total
+[titles] 20 requests, 0 failed, median 0.214s, max 0.594s
+[fulltext] 10 requests, 0 failed, median 0.216s, max 0.724s
+[long] 10 requests, 0 failed, median 0.352s, max 1.029s
+[odd] 14 requests, 0 failed, median 0.111s, max 1.129s
+[crawl] 3000 random articles, 1 failed, median 0.054s, max 596.834s, 2 over 2 s
+[failures] 1 total, first ones:
+    crawl FAIL 302 0 http://127.0.0.1:8765/enwiki/wiki/2008_Vintage_Yachting_Games
 [server log] 0 error/panic lines
-[memory] server peak RSS 371 MB
+[memory] server peak RSS 360 MB
 done. Full logs in /c/Users/Dev/Projects/NABU/docs/realtest/realtest-enwiki
