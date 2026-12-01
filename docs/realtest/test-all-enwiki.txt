@@ -1,6 +1,3 @@
-NABU tests on real data, enwiki, 2026-11-30 12:17Z, MINGW64_NT-10.0-26300
-source code at a0bc70e Merge branch 'main' of https://github.com/vajra-wielder/NABU
-1. unit tests                                PASS           0m54s
-2. new readers against the old, on real articles PASS           0m01s
-3. realtest (NABU itself)                    PASS           99m43s
-4. studies of the search index               FAIL (exit 1)  565m44s
+NABU tests on real data, enwiki, 2026-12-01 06:52Z, MINGW64_NT-10.0-26300
+source code at d000826 Test results: enwiki, 2026-12-01
+4. studies of the search index               PASS           12m19s
