@@ -253,7 +253,11 @@ func TestSlimResumes(t *testing.T) {
 		a, _ := os.ReadFile(filepath.Join(whole, e.Name()))
 		b, err := os.ReadFile(filepath.Join(dir, e.Name()))
 		if err != nil || !bytes.Equal(a, b) {
-			t.Fatalf("%s differs after carrying on (%v)", e.Name(), err)
+			i := 0
+			for i < len(a) && i < len(b) && a[i] == b[i] {
+				i++
+			}
+			t.Fatalf("%s differs after carrying on (%v): %d bytes slimmed at once, %d carried on, first difference at %d", e.Name(), err, len(a), len(b), i)
 		}
 	}
 	left, _ := os.ReadDir(dir)

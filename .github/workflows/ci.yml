@@ -9,7 +9,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, windows-latest, macos-latest]
+        os: [ubuntu-latest, windows-latest]
         go: ["1.24.7", "1.20.14"]
     runs-on: ${{ matrix.os }}
     steps:
@@ -23,8 +23,29 @@ jobs:
           GOTOOLCHAIN: local
         run: go test ./...
 
+  # Mac machines are scarce on this plan (the jobs waited and were
+  # cancelled): NABU is compiled for every system instead, on Linux, which
+  # catches what does not build anywhere.
+  build-everywhere:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: "1.24.7"
+          cache: false
+      - name: Vet and build for every system
+        env:
+          GOTOOLCHAIN: local
+          CGO_ENABLED: "0"
+        run: |
+          for t in darwin/arm64 darwin/amd64 windows/amd64 windows/arm64 windows/386 linux/arm64 linux/arm linux/386; do
+            echo "== $t"
+            GOOS=${t%/*} GOARCH=${t#*/} go vet ./... && GOOS=${t%/*} GOARCH=${t#*/} go build -o /dev/null ./cmd/nabu || exit 1
+          done
+
   pen-drive:
-    needs: test
+    needs: [test, build-everywhere]
     runs-on: ubuntu-latest
     permissions:
       contents: write
