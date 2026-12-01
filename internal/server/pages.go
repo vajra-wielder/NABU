@@ -96,6 +96,9 @@ func (s *Server) render(w http.ResponseWriter, r *http.Request, name string, dat
 	data["Local"] = isLocal(r)
 	if isLocal(r) {
 		data["Writing"] = s.writingNow()
+		if p := sysutil.PowerNow(); p.OnBattery {
+			data["Battery"] = p
+		}
 	}
 	data["Books"] = s.Lib.Books()
 	if _, ok := data["Default"]; !ok {

@@ -100,7 +100,9 @@ type Library struct {
 
 	pics   *pictures.Service
 	online func() bool
-	pj     *picJobs
+	// onBattery: long jobs wait (Config.OnBattery)
+	onBattery func() bool
+	pj        *picJobs
 }
 
 // Open scans a folder of dumps (see drive.ForLibrary) and starts
@@ -111,6 +113,9 @@ func Open(dir string) (*Library, error) { return OpenDrive(drive.ForLibrary(dir)
 type Config struct {
 	Pictures *pictures.Service // offline pictures (optional)
 	Online   func() bool       // whether NABU may use the internet now
+	// OnBattery tells that long jobs should wait: the computer runs on
+	// its battery (and the settings say to keep it for reading). Nil: never.
+	OnBattery func() bool
 }
 
 // OpenDrive opens the library of a NABU drive.
@@ -120,7 +125,7 @@ func OpenDrive(d *drive.Layout, cfg Config) (*Library, error) {
 	}
 	l := &Library{Dir: d.Wikipedia, Drive: d, byID: map[string]*Book{}, queue: make(chan *Book, 256)}
 	l.ftQueue = make(chan *Book, 64)
-	l.pics, l.online = cfg.Pictures, cfg.Online
+	l.pics, l.online, l.onBattery = cfg.Pictures, cfg.Online, cfg.OnBattery
 	l.pj = &picJobs{state: map[string]*picState{}, queue: make(chan string, 64)}
 	if l.pics != nil {
 		go l.picWorker()

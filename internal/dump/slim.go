@@ -348,6 +348,12 @@ func Slim(f *Files, dir string, opt SlimOptions, replace func() error) (SlimResu
 // checkpointEvery is how often a slim records its place.
 var checkpointEvery = 30 * time.Second
 
+// indexChunk: the new title index is a series of bzip2 streams, one for
+// every indexChunk bundles of the source (or 4 MB of text), so that it
+// comes out the same, byte for byte, however often slimming was stopped
+// and carried on: checkpoints are made only where a stream ends.
+var indexChunk = 1000
+
 const slimStateVersion = 1
 
 // slimState is where a slim stands, saved beside its temporary files so
@@ -773,7 +779,13 @@ func slimPair(p Pair, dw *pieceWriter, idxOut string, opt SlimOptions, res *Slim
 				end = streams[next].off
 			}
 			progress(end)
-			if firstErr == nil && time.Since(lastCheckpoint) > checkpointEvery {
+			if firstErr == nil && next%indexChunk == 0 {
+				if err := flushIndex(); err != nil {
+					firstErr = friendly(err)
+					halt()
+				}
+			}
+			if firstErr == nil && idxText.Len() == 0 && time.Since(lastCheckpoint) > checkpointEvery {
 				lastCheckpoint = time.Now()
 				if err := checkpoint(next); err != nil {
 					firstErr = friendly(err)

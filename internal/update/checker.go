@@ -26,6 +26,11 @@ type Settings struct {
 
 	// ShareWifi lets phones and computers on the same Wi-Fi read too.
 	ShareWifi bool `json:"share_wifi"`
+
+	// WorkOnBattery lets long jobs (keeping pictures, building search
+	// inside articles) go on while the computer runs on its battery. Off
+	// by default: off the grid, the battery is for reading.
+	WorkOnBattery bool `json:"work_on_battery"`
 }
 
 // DefaultPictureLimitGB is the default room for pictures.

@@ -52,22 +52,23 @@ func (s *Server) serveAPI(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var body struct {
-		Wiki         string        `json:"wiki"`
-		Book         string        `json:"book"`
-		Key          string        `json:"key"`
-		Title        string        `json:"title"`
-		Name         string        `json:"name"`
-		Slug         string        `json:"slug"`
-		Saved        *bool         `json:"saved"`
-		History      *bool         `json:"history"`
-		CheckOnStart *bool         `json:"check_on_start"`
-		AutoDownload *bool         `json:"auto_download"`
-		Pictures     *bool         `json:"pictures"`
-		KeepPictures *bool         `json:"keep_pictures"`
-		PictureLimit *int          `json:"picture_limit_gb"`
-		Mode         string        `json:"mode"`
-		To           string        `json:"to"`
-		Copy         share.Options `json:"copy"`
+		Wiki          string        `json:"wiki"`
+		Book          string        `json:"book"`
+		Key           string        `json:"key"`
+		Title         string        `json:"title"`
+		Name          string        `json:"name"`
+		Slug          string        `json:"slug"`
+		Saved         *bool         `json:"saved"`
+		History       *bool         `json:"history"`
+		CheckOnStart  *bool         `json:"check_on_start"`
+		AutoDownload  *bool         `json:"auto_download"`
+		Pictures      *bool         `json:"pictures"`
+		KeepPictures  *bool         `json:"keep_pictures"`
+		WorkOnBattery *bool         `json:"work_on_battery"`
+		PictureLimit  *int          `json:"picture_limit_gb"`
+		Mode          string        `json:"mode"`
+		To            string        `json:"to"`
+		Copy          share.Options `json:"copy"`
 	}
 	if r.ContentLength != 0 {
 		if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 1<<16)).Decode(&body); err != nil {
@@ -145,6 +146,9 @@ func (s *Server) serveAPI(w http.ResponseWriter, r *http.Request) {
 		}
 		if body.KeepPictures != nil {
 			st.KeepPictures = *body.KeepPictures
+		}
+		if body.WorkOnBattery != nil {
+			st.WorkOnBattery = *body.WorkOnBattery
 		}
 		if body.PictureLimit != nil && *body.PictureLimit >= 0 {
 			st.PictureLimitGB = *body.PictureLimit

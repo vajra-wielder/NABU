@@ -157,6 +157,25 @@ func (l *Library) buildFullText(b *Book) {
 		b.mu.Unlock()
 		return
 	}
+	b.mu.Unlock()
+	// Not on the battery: building reads the whole dump for an hour or more.
+	for waited := false; l.onBattery != nil && l.onBattery(); waited = true {
+		if !waited {
+			b.mu.Lock()
+			b.ft.err = "Waiting for the computer to be plugged in (building search inside articles takes long, and the battery is for reading)."
+			b.mu.Unlock()
+		}
+		select {
+		case <-stop:
+			b.mu.Lock()
+			b.ft.state, b.ft.err = FTNone, ""
+			b.mu.Unlock()
+			return
+		case <-time.After(30 * time.Second):
+		}
+	}
+	b.mu.Lock()
+	b.ft.err = ""
 	b.ft.state, b.ft.started = FTBuilding, time.Now()
 	// Windows cannot replace a file that is open, so the old index (if
 	// any) closes now; search inside articles returns when this finishes.

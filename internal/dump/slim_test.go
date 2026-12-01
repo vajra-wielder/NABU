@@ -207,9 +207,9 @@ func timeOpen(t *testing.T, orig, slim *Reader) {
 // Interrupted, a slim carries on from its last checkpoint, and the result
 // is the same, byte for byte, as without the interruption.
 func TestSlimResumes(t *testing.T) {
-	old := checkpointEvery
-	checkpointEvery = 0 // a checkpoint after every stream
-	defer func() { checkpointEvery = old }()
+	old, oldChunk := checkpointEvery, indexChunk
+	checkpointEvery, indexChunk = 0, 3 // a checkpoint after every third stream, if the clock has moved
+	defer func() { checkpointEvery, indexChunk = old, oldChunk }()
 	src := manyStreams(t, 60)
 	opt := SlimOptions{PartSize: 20000, Bundle: 1500, Workers: 2}
 

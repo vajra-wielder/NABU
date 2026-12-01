@@ -23,7 +23,7 @@
 <main class="wrap" id="main">
 {{end}}
 
-{{define "drivestate"}}{{if .Local}}<span class="drivestate{{if .Writing}} busy{{end}}" title="Nothing on the drive stays open while you read">{{if .Writing}}Writing to the drive: {{.Writing}}. Pulled out now, only the last moments of that work are lost; it carries on when the drive is back.{{else}}Safe to pull out the drive at any time.{{end}}</span>{{end}}{{end}}
+{{define "drivestate"}}{{if .Local}}{{with .Battery}}<span class="battery" title="Picture downloads and building search inside articles wait until the computer is plugged in (Updates &amp; settings)">On battery{{if ge .Percent 0}}, {{.Percent}}%{{end}}: long jobs wait until it is plugged in. </span>{{end}}<span class="drivestate{{if .Writing}} busy{{end}}" title="Nothing on the drive stays open while you read">{{if .Writing}}Writing to the drive: {{.Writing}}. Pulled out now, only the last moments of that work are lost; it carries on when the drive is back.{{else}}Safe to pull out the drive at any time.{{end}}</span>{{end}}{{end}}
 
 {{define "foot"}}
 <footer class="foot">

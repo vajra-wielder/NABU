@@ -306,7 +306,8 @@ func serveDrive(ctx context.Context, stop func(), o *opts, d *drive.Layout, ln n
 	pics := pictures.NewService(d.Pictures, pictures.NewFetcher(client, update.UserAgent))
 	pics.SetLimit(update.LoadSettings(d.Personal).PictureLimit())
 	online := func() bool { return !o.offline && update.LoadSettings(d.Personal).Pictures }
-	lib, err := library.OpenDrive(d, library.Config{Pictures: pics, Online: online})
+	onBattery := func() bool { return !update.LoadSettings(d.Personal).WorkOnBattery && sysutil.PowerNow().OnBattery }
+	lib, err := library.OpenDrive(d, library.Config{Pictures: pics, Online: online, OnBattery: onBattery})
 	if err != nil {
 		return nil, fmt.Errorf("cannot open the library folder %s: %w", d.Wikipedia, err)
 	}

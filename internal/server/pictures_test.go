@@ -339,3 +339,23 @@ func TestCloseRightAfterStartingPictures(t *testing.T) {
 		time.Sleep(time.Duration(i%3) * time.Millisecond)
 	}
 }
+
+// On battery, keeping pictures waits (saying why) and goes on once the
+// computer is plugged in.
+func TestPicturesWaitOnBattery(t *testing.T) {
+	client, _ := fakeWikimedia(t)
+	svc := pictures.NewService("", pictures.NewFetcher(client, "NABU/test (https://example.org)"))
+	var battery atomic.Bool
+	battery.Store(true)
+	s := newTestServerWith(t, library.Config{Pictures: svc, Online: func() bool { return true }, OnBattery: battery.Load})
+	if err := s.Lib.StartPictures("testwiki", pictures.All); err != nil {
+		t.Fatal(err)
+	}
+	deadline := time.Now().Add(10 * time.Second)
+	for time.Now().Before(deadline) && !strings.Contains(s.Lib.PictureStatus("testwiki").Waiting, "battery") {
+		time.Sleep(20 * time.Millisecond)
+	}
+	if st := s.Lib.PictureStatus("testwiki"); !strings.Contains(st.Waiting, "battery") || st.State == library.PicDone {
+		t.Fatalf("on battery: %+v", st)
+	}
+}

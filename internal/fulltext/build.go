@@ -297,7 +297,7 @@ func scanStream(rd *dump.Reader, site *dump.Siteinfo, s uint32, rules Rules, lan
 		counts := map[string]int{}
 		titled := map[string]bool{}
 		add := func(w int) func(string, Case, bool) {
-			var win []string   // the last words, for titles of several words
+			var win []string  // the last words, for titles of several words
 			var winH []uint64 // their hashes
 			first := true
 			return func(t string, c Case, brk bool) {

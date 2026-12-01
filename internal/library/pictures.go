@@ -314,28 +314,71 @@ func (l *Library) runPictures(ctx context.Context, db string) error {
 	if err != nil {
 		return err
 	}
-	// Wait for permission to use the internet (offline mode, or pictures
-	// switched off in the settings).
-	for l.online != nil && !l.online() {
-		l.picReport(db, pictures.Progress{Job: *j, Waiting: "waiting: NABU is set to stay offline"})
-		select {
-		case <-ctx.Done():
-			return ctx.Err()
-		case <-time.After(30 * time.Second):
+	for {
+		// Wait for permission to use the internet (offline mode, or
+		// pictures switched off in the settings), and for the computer to
+		// be plugged in.
+		for {
+			why := ""
+			switch {
+			case l.online != nil && !l.online():
+				why = "waiting: NABU is set to stay offline"
+			case l.onBattery != nil && l.onBattery():
+				why = "waiting: the computer is on its battery; this carries on when it is plugged in"
+			}
+			if why == "" {
+				break
+			}
+			l.picReport(db, pictures.Progress{Job: *j, Waiting: why})
+			select {
+			case <-ctx.Done():
+				return ctx.Err()
+			case <-time.After(30 * time.Second):
+			}
 		}
+		rd := b.Reader()
+		if rd == nil { // closed meanwhile (NABU stopping, or the dump removed)
+			return context.Canceled
+		}
+		// Unplugged while it works: it stops where it is (nothing kept is
+		// asked for again) and waits above.
+		runCtx, stop := context.WithCancel(ctx)
+		unplugged := make(chan struct{})
+		go func() {
+			for {
+				select {
+				case <-runCtx.Done():
+					return
+				case <-time.After(30 * time.Second):
+					if l.onBattery != nil && l.onBattery() {
+						close(unplugged)
+						stop()
+						return
+					}
+				}
+			}
+		}()
+		release := sysutil.KeepAwake() // (not while waiting)
+		err = pictures.Run(runCtx, j, rd, st, l.pics.Fetch, rd.Site().Host(), l.pics.Busy, l.pics.Full, func(p pictures.Progress) {
+			l.picReport(db, p)
+		})
+		release()
+		stop()
+		select {
+		case <-unplugged:
+			if ctx.Err() == nil {
+				if saved, err := pictures.LoadJob(dir); err == nil {
+					j = saved
+				}
+				continue
+			}
+		default:
+		}
+		if err != nil && !errors.Is(err, context.Canceled) && !errors.Is(err, pictures.ErrFull) {
+			return fmt.Errorf("pictures: %w", err)
+		}
+		return err
 	}
-	rd := b.Reader()
-	if rd == nil { // closed meanwhile (NABU stopping, or the dump removed)
-		return context.Canceled
-	}
-	defer sysutil.KeepAwake()() // (not while waiting to be allowed online)
-	err = pictures.Run(ctx, j, rd, st, l.pics.Fetch, rd.Site().Host(), l.pics.Busy, l.pics.Full, func(p pictures.Progress) {
-		l.picReport(db, p)
-	})
-	if err != nil && !errors.Is(err, context.Canceled) && !errors.Is(err, pictures.ErrFull) {
-		return fmt.Errorf("pictures: %w", err)
-	}
-	return err
 }
 
 func (l *Library) picReport(db string, p pictures.Progress) {
