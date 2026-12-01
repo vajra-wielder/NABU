@@ -239,6 +239,16 @@ func (s *Server) serveCollections(w http.ResponseWriter, r *http.Request) {
 		http.Redirect(w, r, "/nabu/saved#collections", http.StatusFound)
 		return
 	}
+	if rest == "essentials-book" {
+		b, err := s.essentialsBook()
+		if err != nil {
+			s.errorPage(w, r, http.StatusNotFound, "No Essentials yet", "Make them on Saved & recent first.")
+			return
+		}
+		w.Header().Set("Content-Type", "text/html; charset=utf-8")
+		w.Write(b)
+		return
+	}
 	slug, file, _ := strings.Cut(rest, "/")
 	c, err := s.collections.Get(slug)
 	if err != nil {
@@ -349,7 +359,7 @@ func (s *Server) serveCollectionBook(w http.ResponseWriter, r *http.Request, c *
 		})
 		chapters = append(chapters, chapter{Anchor: "ch" + itoa(int64(i+1)), Title: it.Title, Body: template.HTML(body)})
 	}
-	s.render(w, r, "collection-book.html", map[string]interface{}{"PageTitle": c.Name, "C": c, "Chapters": chapters})
+	s.render(w, r, "collection-book.html", map[string]interface{}{"PageTitle": c.Name, "C": c, "Chapters": chapters, "PrintCSS": template.CSS(collect.PrintCSS)})
 }
 
 func htmlUnescape(s string) string {

@@ -7,6 +7,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/vajra-wielder/nabu/internal/collect"
 	"github.com/vajra-wielder/nabu/internal/essentials"
 	"github.com/vajra-wielder/nabu/internal/library"
 	"github.com/vajra-wielder/nabu/internal/pictures"
@@ -186,7 +187,30 @@ func (s *Server) runEssentials(ctx context.Context, b *library.Book, groups []es
 			step()
 		}
 	}
+	// All of them as one book, to print (works without NABU too).
+	s.essentialsBook()
 	return missing, firstErr
+}
+
+// EssentialsBook is the printable book of all the Essentials, in the
+// collections' folder.
+const EssentialsBook = "Essentials - all, to print.html"
+
+// essentialsBook writes it from the Essentials collections there are, and
+// returns it as NABU serves it.
+func (s *Server) essentialsBook() ([]byte, error) {
+	var cs []*collect.Collection
+	for _, g := range essentialGroups() {
+		for _, c := range s.collections.List() {
+			if c.Name == essentials.Prefix+g.Name {
+				cs = append(cs, c)
+			}
+		}
+	}
+	if len(cs) == 0 {
+		return nil, errors.New("no Essentials yet")
+	}
+	return s.collections.WriteBookOf(EssentialsBook, "Essentials", cs, "/nabu/collections/")
 }
 
 // MakeEssentials saves the Essentials collections now (for "nabu

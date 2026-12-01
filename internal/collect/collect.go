@@ -175,7 +175,11 @@ func (s *Store) save(c *Collection) error {
 	if err := writeAtomic(filepath.Join(dir, "collection.js"), []byte("window.NABU_COLLECTION="+string(mj)+";\n")); err != nil {
 		return err
 	}
-	return writeAtomic(filepath.Join(dir, "index.html"), []byte(indexHTML(c)))
+	if err := writeAtomic(filepath.Join(dir, "index.html"), []byte(indexHTML(c))); err != nil {
+		return err
+	}
+	// And the printable book of it all (book.html).
+	return writeBook(filepath.Join(dir, BookFile), c.Name, []bookPart{{c: c, dir: dir}})
 }
 
 func writeAtomic(p string, b []byte) error {
@@ -323,7 +327,7 @@ func (s *Store) Add(slug string, it Item, page, source []byte, files map[string]
 }
 
 func (s *Store) freeName(c *Collection, base string) string {
-	used := map[string]bool{"index.html": true}
+	used := map[string]bool{"index.html": true, BookFile: true}
 	for _, it := range c.Items {
 		used[strings.ToLower(it.File)] = true // FAT32 and macOS ignore case
 	}
@@ -365,7 +369,7 @@ func indexHTML(c *Collection) string {
 	if c.Note != "" {
 		b.WriteString(`<p>` + esc(c.Note) + `</p>`)
 	}
-	b.WriteString(fmt.Sprintf(`<p class="meta">%d article%s · saved copies, readable in any browser without NABU</p><ol>`, len(c.Items), plural(len(c.Items))))
+	b.WriteString(fmt.Sprintf(`<p class="meta">%d article%s · saved copies, readable in any browser without NABU · <a href="`+BookFile+`">all of them as one page, to print</a></p><ol>`, len(c.Items), plural(len(c.Items))))
 	for _, it := range c.Items {
 		b.WriteString(`<li><a href="` + esc(urlPath(it.File)) + `" dir="auto">` + esc(it.Title) + `</a> <span>` + esc(it.Wiki) + ` · dump of ` + esc(humanDate(it.Dump)) + `</span></li>`)
 	}

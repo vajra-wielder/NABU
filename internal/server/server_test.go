@@ -547,6 +547,24 @@ func TestEssentials(t *testing.T) {
 	if _, page := get(s, "/nabu/saved"); !strings.Contains(page, "Bring the Essentials up to date") || !strings.Contains(page, "Not in this Wikipedia: No such article anywhere") {
 		t.Fatal("page after making them")
 	}
+	// Printable: all the Essentials as one book (served, and as a file that
+	// works without NABU), and each collection's own book.html.
+	r, book := get(s, "/nabu/collections/essentials-book")
+	if r.StatusCode != 200 || !strings.Contains(book, `id="ch1"`) || !strings.Contains(book, `id="ch2"`) || !strings.Contains(book, "@media print") {
+		t.Fatalf("essentials book: %d %.300s", r.StatusCode, book)
+	}
+	if strings.Contains(book, `src="Essentials`) {
+		t.Fatal("served book points its pictures at the collections' folder, not NABU")
+	}
+	if _, err := os.Stat(filepath.Join(s.collections.Dir, EssentialsBook)); err != nil {
+		t.Fatal("no book file next to the collections")
+	}
+	for _, c := range s.collections.List() {
+		b, err := os.ReadFile(filepath.Join(s.collections.Dir, c.Slug, "book.html"))
+		if err != nil || !strings.Contains(string(b), "Print or save as PDF") || !strings.Contains(string(b), `class="chapter"`) {
+			t.Fatalf("%s: book.html %v", c.Name, err)
+		}
+	}
 }
 
 type fakeWiFi struct{ on bool }
