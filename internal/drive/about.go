@@ -32,6 +32,8 @@ var Parts = []Part{
 		LeaveOut: "nothing: NABU rebuilds them the first time it starts (minutes for small languages, up to about 15 for English)."},
 	{Folder: Search, Name: "Search inside articles", About: "An index of every word of every article, about 12% of the dump's size, built on request. Little words (\"the\", \"can\", \"they\") are left out.",
 		LeaveOut: "search finds titles only; it can be built again from the search page."},
+	{Folder: Repair, Name: "Repair data", About: "Repair data for each Wikipedia (about 3% of its size): if parts of the drive get damaged, Check the drive rebuilds them from it, without another copy.",
+		LeaveOut: "damage can only be repaired from another NABU drive with the same dump."},
 	{Folder: Pictures, Name: "Pictures", About: "Wikipedia's pictures, kept for reading offline: one folder per language.",
 		LeaveOut: "pictures show only when the computer is online; offline, a labelled frame shows where each one goes."},
 	{Folder: Collections, Name: "Collections", About: "Your collections. Each one is a folder of standalone article copies; open its index.html in any browser, even without NABU.",

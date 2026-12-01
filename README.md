@@ -680,6 +680,17 @@ unrendered.
   Study`: sizes, the stages of a search, snippets, the build, kinds of words, what
   titles name). Everything is written into `docs/realtest/`, ready to commit, and it
   offers to upload it.
+- **Repair data.** `nabu protect` (and setup, by itself) keeps repair data for each
+  Wikipedia in `repair/`: about 3% of its size (English: about 700 MB). The dump and its
+  index are read as pieces of 1 MB; for every 100 pieces, 3 repair pieces are kept
+  (Reed-Solomon, as on CDs), and the 100 are taken far apart on the drive, so a damaged
+  stretch of up to 3% of the dump, or a few damaged places anywhere, are rebuilt
+  exactly. Check the drive (or `nabu check`) finds damage by the checksum of every
+  piece and mends it on the spot, without another drive; the page offers to make the
+  repair data when there is none.
+- **Battery.** On battery, keeping pictures and building search inside articles wait
+  until the computer is plugged in (pictures stop where they are and carry on); every
+  page says so with the charge left. A setting lets them go on.
 - **Collection copies are snapshots.** They don't change when the dump is updated
   (that is the point); use **Refresh copies** to bring them up to date.
 - **Category pages** show their description but not member lists, which aren't in the

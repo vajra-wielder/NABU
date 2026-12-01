@@ -1,6 +1,6 @@
 {{define "check.html"}}{{template "head" .}}
 <h1 style="margin-top:32px">Check the drive</h1>
-<p class="muted prose">Pulled out while busy, or on a loose connection, a drive can come back with damaged files. Every bundle of articles carries checksums, so NABU can read them all and tell exactly which articles are damaged. Those can be copied back from another NABU drive with the same Wikipedia (one made with <a href="/nabu/copy">Make a copy</a>): plug both in and press <em>Repair</em>. Indexes are rebuilt from the dump; pictures are not checked (they can be downloaded again).</p>
+<p class="muted prose">Pulled out while busy, or on a loose connection, a drive can come back with damaged files. Every bundle of articles carries checksums, so NABU can read them all and tell exactly which articles are damaged. With repair data on the drive (about 3% of a Wikipedia's size), damaged parts are mended on the spot; without it, they can be copied back from another NABU drive with the same Wikipedia (one made with <a href="/nabu/copy">Make a copy</a>): plug both in and press <em>Repair</em>. Indexes are rebuilt from the dump; pictures are not checked (they can be downloaded again).</p>
 
 {{if not .Local}}
 <div class="notice">The drive can only be checked on the computer running NABU.</div>
@@ -8,7 +8,7 @@
 {{with .Check}}
 {{if .Running}}
 <div class="notice">
-  <strong>Checking {{.Book}}…</strong>
+  <strong>{{if hasPrefix .Book "Making"}}{{.Book}}…{{else}}Checking {{.Book}}…{{end}}</strong>
   <div class="progress"><div style="width:{{pct .Done .Total}}%"></div></div>
   <p class="small muted">{{count .Done}} of {{count .Total}} bundles · {{.Timer}}. Reading goes on as usual meanwhile. <a href="#" data-action="check-stop">Stop</a></p>
 </div>
@@ -24,6 +24,9 @@
   <strong>{{.Name}}</strong>:
   {{if not .Damaged}}all {{count (int64 .Streams)}} bundles are intact.{{else}}{{len .Damaged}} of {{count (int64 .Streams)}} bundles are damaged.{{end}}
   {{if .Note}}{{.Note}}{{end}}
+  {{if .Mended}}<p class="small">{{.Mended}} damaged {{if eq .Mended 1}}piece was{{else}}pieces were{{end}} mended from the repair data on the drive.</p>{{end}}
+  {{if and .Repair (ne .Repair "ok")}}<p class="small">The repair data {{.Repair}}.</p>{{end}}
+  {{if and (not .Repair) $.Local}}<p class="small">No repair data yet. <a href="#" data-action="check-protect" data-book="{{.ID}}">Make it</a> ({{.RepairMB}} MB): then damage is mended without another drive.</p>{{end}}
   {{if .Damaged}}
   <p class="small">Articles in them: {{range $i, $t := .Articles}}{{if $i}}, {{end}}{{$t}}{{end}}{{if .More}}, and {{.More}} more{{end}}.</p>
   {{if .Copies}}<p><a class="btn" href="#" data-action="check-repair" data-book="{{.ID}}">Repair from the other drive</a> <span class="small muted">NABU at {{index .Copies 0}}</span></p>

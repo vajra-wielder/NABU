@@ -153,6 +153,17 @@ func cmdSetup(args []string) error {
 			return finish(say, err, took, start)
 		}
 	}
+	// Repair data for every dump, so damage can be mended without another drive.
+	for _, db := range wikis {
+		f := newest[db]
+		if f == nil {
+			continue
+		}
+		err = step("4. "+db+": repair data", func() error { return protectOne(d, f, false) })
+		if err != nil {
+			return finish(say, err, took, start)
+		}
+	}
 
 	// The Essentials and the pictures, through NABU itself.
 	pics := pictures.NewService(d.Pictures, pictures.NewFetcher(client, update.UserAgent))
@@ -342,6 +353,7 @@ func removeOlder(d *drive.Layout, wiki, date string, need int64, say func(string
 		}
 		os.Remove(d.TitleIndex(f.Key()))
 		os.Remove(d.FullText(f.Key()))
+		os.Remove(d.RepairData(f.Key()))
 		say("   removed the older %s from the drive", f.Key())
 	}
 	if need >= 0 {

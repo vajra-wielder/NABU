@@ -363,6 +363,7 @@ func (l *Library) Remove(id string) error {
 	}
 	b.mu.Unlock()
 	os.Remove(l.ftPath(b.Files))
+	os.Remove(l.Drive.RepairData(b.Files.Key()))
 	for _, p := range b.Files.Pairs {
 		for _, f := range p.Data {
 			os.Remove(f)

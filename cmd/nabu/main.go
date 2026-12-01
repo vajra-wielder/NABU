@@ -70,6 +70,8 @@ func main() {
 			err = cmdSlim(rest)
 		case "check":
 			err = cmdCheck(rest)
+		case "protect":
+			err = cmdProtect(rest)
 		case "setup":
 			err = cmdSetup(rest)
 		case "version":
@@ -132,8 +134,12 @@ func usage() {
                            20% of English Wikipedia. New downloads get this
                            by themselves.
   nabu check [<wiki>...]   read every bundle of the dumps; damaged ones are
+                           mended from the repair data on the drive, or
                            repaired from another NABU drive attached with
                            the same dump
+  nabu protect [<wiki>...] make repair data for the dumps (about 3% of
+                           their size), so damage is mended without another
+                           drive
   nabu info                list the dumps in the library
   nabu version             print the version
 

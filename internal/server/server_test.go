@@ -1,6 +1,7 @@
 package server
 
 import (
+	"bytes"
 	"encoding/json"
 	"github.com/vajra-wielder/nabu/internal/essentials"
 	"io"
@@ -584,5 +585,45 @@ func TestSharePage(t *testing.T) {
 	call(t, s, "share-wifi", `{"mode":"off"}`)
 	if update.LoadSettings(s.Lib.Drive.Personal).ShareWifi {
 		t.Fatal("still remembered on")
+	}
+}
+
+// With repair data made from the check page, damage is mended on the
+// spot by the next check.
+func TestCheckMendsFromRepairData(t *testing.T) {
+	s := newTestServer(t)
+	wait := func() checkView {
+		deadline := time.Now().Add(20 * time.Second)
+		for s.check.view().Running && time.Now().Before(deadline) {
+			time.Sleep(10 * time.Millisecond)
+		}
+		return s.check.view()
+	}
+	call(t, s, "check-start", `{}`)
+	wait()
+	if _, page := get(s, "/nabu/check"); !strings.Contains(page, "No repair data yet") {
+		t.Fatal("page does not offer repair data")
+	}
+	call(t, s, "check-protect", `{"book":"testwiki"}`)
+	if v := wait(); v.Err != "" {
+		t.Fatalf("making repair data: %s", v.Err)
+	}
+	b := s.Lib.Get("testwiki")
+	p := b.Files.Pairs[0].Data[0]
+	orig, _ := os.ReadFile(p)
+	data := append([]byte(nil), orig...)
+	data[len(data)/2] ^= 0xff
+	os.WriteFile(p, data, 0o644)
+	b.Reader().ForgetCache()
+	call(t, s, "check-start", `{}`)
+	v := wait()
+	if v.DamagedReaders != 0 {
+		t.Fatalf("damage left: %+v", v)
+	}
+	if now, _ := os.ReadFile(p); !bytes.Equal(now, orig) {
+		t.Fatal("dump not mended")
+	}
+	if _, page := get(s, "/nabu/check"); !strings.Contains(page, "mended from the repair data") {
+		t.Fatal("page does not say it mended")
 	}
 }

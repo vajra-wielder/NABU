@@ -20,6 +20,7 @@ import (
 	"github.com/vajra-wielder/nabu/internal/dump"
 	"github.com/vajra-wielder/nabu/internal/fulltext"
 	"github.com/vajra-wielder/nabu/internal/library"
+	"github.com/vajra-wielder/nabu/internal/parity"
 	"github.com/vajra-wielder/nabu/internal/pictures"
 	"github.com/vajra-wielder/nabu/internal/plan"
 	"github.com/vajra-wielder/nabu/internal/share"
@@ -574,6 +575,11 @@ func cmdCheck(args []string) error {
 		if len(want) > 0 && !want[f.DB] {
 			continue
 		}
+		// The repair data first: it finds damage anywhere in the files
+		// (the index too) and mends it on the spot.
+		if err := mendFromRepairData(d, f, ctx.Done()); err != nil {
+			fmt.Printf("%s: the repair data could not be used: %v\n", f.Key(), err)
+		}
 		rd, err := openForScan(d, f)
 		if err != nil {
 			return fmt.Errorf("%s: %w", f.Key(), err)
@@ -593,6 +599,9 @@ func cmdCheck(args []string) error {
 		}
 		if len(res.Damaged) == 0 {
 			fmt.Printf("%s: all %d bundles are intact (checked in %s).\n", f.Key(), res.Streams, took)
+			if !parity.For(drive.RepairPaths(f), d.RepairData(f.Key())) {
+				fmt.Printf("  It has no repair data yet: nabu protect makes it (about 3%% of its size), so damage can be mended without another drive.\n")
+			}
 			continue
 		}
 		fmt.Printf("%s: %d of %d bundles are damaged. Articles in them:\n", f.Key(), len(res.Damaged), res.Streams)
@@ -619,3 +628,93 @@ func cmdCheck(args []string) error {
 }
 
 func secs(s float64) time.Duration { return time.Duration(s * float64(time.Second)) }
+
+// cmdProtect makes repair data for the dumps.
+func cmdProtect(args []string) error {
+	o, fs, err := parse("protect", args)
+	if err != nil {
+		return err
+	}
+	d := findDrive(o)
+	want := map[string]bool{}
+	for _, a := range fs.Args() {
+		want[wikiArg(a)] = true
+	}
+	eds, _ := dump.Scan(d.Wikipedia)
+	for _, f := range eds {
+		if len(want) > 0 && !want[f.DB] {
+			continue
+		}
+		if err := protectOne(d, f, o.rebuild); err != nil {
+			return fmt.Errorf("%s: %w", f.Key(), err)
+		}
+	}
+	return nil
+}
+
+// protectOne makes a dump's repair data, unless it has some made for
+// these very files (or again, if asked).
+func protectOne(d *drive.Layout, f *dump.Files, again bool) error {
+	paths := drive.RepairPaths(f)
+	out := d.RepairData(f.Key())
+	if !again && parity.For(paths, out) {
+		fmt.Printf("%s: repair data ready\n", f.Key())
+		return nil
+	}
+	var total int64
+	for _, p := range paths {
+		if st, err := os.Stat(p); err == nil {
+			total += st.Size()
+		}
+	}
+	need := parity.Size(total, parity.Options{})
+	if free, err := sysutil.FreeSpace(d.Root); err == nil && free < need+64<<20 {
+		return fmt.Errorf("not enough room on the drive for the repair data (%s)", update.HumanBytes(need))
+	}
+	os.MkdirAll(d.RepairDir, 0o755)
+	defer sysutil.KeepAwake()()
+	pr := newProgress(f.Key() + ": repair data")
+	err := parity.Create(paths, out, parity.Options{Progress: pr.update})
+	took := pr.done()
+	if err != nil {
+		return err
+	}
+	st, _ := os.Stat(out)
+	fmt.Printf("%s: repair data made in %s (%s): checking the drive can now mend damage by itself\n", f.Key(), took, update.HumanBytes(st.Size()))
+	return nil
+}
+
+// mendFromRepairData checks a dump against its repair data and mends
+// what is damaged, saying what it did. With no repair data it does
+// nothing.
+func mendFromRepairData(d *drive.Layout, f *dump.Files, stop <-chan struct{}) error {
+	out := d.RepairData(f.Key())
+	if _, err := os.Stat(out); err != nil {
+		return nil
+	}
+	paths := drive.RepairPaths(f)
+	pr := newProgress(f.Key() + ": checking against the repair data")
+	rep, err := parity.Check(paths, out, parity.Options{Progress: pr.update, Stop: stop})
+	pr.done()
+	if errors.Is(err, parity.ErrOtherFiles) {
+		fmt.Printf("%s: the repair data is for other files (from before an update?); nabu protect makes it again\n", f.Key())
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	if len(rep.Damaged) == 0 {
+		fmt.Printf("%s: every piece matches the repair data\n", f.Key())
+		return nil
+	}
+	if !rep.Mendable {
+		fmt.Printf("%s: %d damaged pieces, too many in %d places to mend from the repair data\n", f.Key(), len(rep.Damaged), len(rep.Unmendable))
+		return nil
+	}
+	n, err := parity.Mend(paths, out, rep, parity.Options{})
+	if err != nil {
+		return err
+	}
+	fmt.Printf("%s: %d damaged pieces (1 MB each) mended from the repair data\n", f.Key(), n)
+	return nil
+}

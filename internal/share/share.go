@@ -120,6 +120,7 @@ func Inventory(d *drive.Layout) (parts []Part, files map[string][]File) {
 		}
 		one("index:"+db, d.TitleIndex(f.Key()), filepath.Join(drive.Indexes, f.Key()+".nidx"))
 		one("search:"+db, d.FullText(f.Key()), filepath.Join(drive.Search, f.Key()+".nfts"))
+		one("wiki:"+db, d.RepairData(f.Key()), filepath.Join(drive.Repair, f.Key()+".nabu-repair")) // copied with the dump it mends
 		walk("pictures:"+db, filepath.Join(d.Pictures, db), filepath.Join(drive.Pictures, db))
 	}
 	walk("pictures:commons", filepath.Join(d.Pictures, "commons"), filepath.Join(drive.Pictures, "commons"))

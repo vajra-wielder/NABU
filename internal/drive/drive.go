@@ -16,6 +16,7 @@
 package drive
 
 import (
+	"github.com/vajra-wielder/nabu/internal/dump"
 	"os"
 	"path/filepath"
 	"strings"
@@ -27,6 +28,7 @@ const (
 	Wikipedia   = "wikipedia"
 	Indexes     = "indexes"
 	Search      = "search"
+	Repair      = "repair"
 	Pictures    = "pictures"
 	Collections = "collections"
 	Personal    = "personal"
@@ -41,6 +43,7 @@ type Layout struct {
 	Wikipedia   string
 	Indexes     string
 	Search      string
+	RepairDir   string // repair data of the dumps (parity)
 	Pictures    string
 	Collections string
 	Personal    string
@@ -55,7 +58,7 @@ type Layout struct {
 func At(root string) *Layout {
 	root = abs(root)
 	j := func(n string) string { return filepath.Join(root, n) }
-	return &Layout{Root: root, Wikipedia: j(Wikipedia), Indexes: j(Indexes), Search: j(Search),
+	return &Layout{Root: root, Wikipedia: j(Wikipedia), Indexes: j(Indexes), Search: j(Search), RepairDir: j(Repair),
 		Pictures: j(Pictures), Collections: j(Collections), Personal: j(Personal), Work: j(Work)}
 }
 
@@ -153,4 +156,22 @@ func abs(p string) string {
 		return a
 	}
 	return p
+}
+
+// RepairData is the repair data of a dump (see package parity).
+func (l *Layout) RepairData(key string) string {
+	return filepath.Join(l.RepairDir, key+".nabu-repair")
+}
+
+// RepairPaths are the files of a dump the repair data protects: every
+// part of its data, then its index.
+func RepairPaths(f *dump.Files) []string {
+	var out []string
+	for _, p := range f.Pairs {
+		out = append(out, p.Data...)
+	}
+	for _, p := range f.Pairs {
+		out = append(out, p.Index)
+	}
+	return out
 }

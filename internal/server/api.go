@@ -179,6 +179,8 @@ func (s *Server) serveAPI(w http.ResponseWriter, r *http.Request) {
 		s.stopCheck()
 	case "check-repair":
 		err = s.repairBook(body.Book)
+	case "check-protect":
+		err = s.protectBook(body.Book)
 	case "check-reindex":
 		err = s.Lib.RebuildIndex(body.Book)
 	case "pictures-start":

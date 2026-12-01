@@ -2,7 +2,9 @@ package server
 
 import (
 	"errors"
+	"fmt"
 	"net/http"
+	"os"
 	"path/filepath"
 	"sync"
 	"time"
@@ -10,6 +12,7 @@ import (
 	"github.com/vajra-wielder/nabu/internal/drive"
 	"github.com/vajra-wielder/nabu/internal/dump"
 	"github.com/vajra-wielder/nabu/internal/library"
+	"github.com/vajra-wielder/nabu/internal/parity"
 	"github.com/vajra-wielder/nabu/internal/sysutil"
 	"github.com/vajra-wielder/nabu/internal/timer"
 )
@@ -38,6 +41,9 @@ type bookCheck struct {
 	Index    string
 	Copies   []string // folders of other drives with the same dump
 	Fixed    int
+	Mended   int    // pieces mended from the repair data on the drive
+	Repair   string // the repair data: "" none, "ok", or what is wrong with it
+	RepairMB int64  // room repair data would take, when there is none
 	Note     string
 	Articles []string // the first articles in the damaged bundles
 	More     int      // how many more
@@ -106,6 +112,47 @@ func (s *Server) startCheck() error {
 			if rd == nil {
 				continue
 			}
+			bc := &bookCheck{ID: b.ID, Name: wikiName(b.Files.DB)}
+			// The repair data first: it finds damage anywhere in the files
+			// and mends it on the spot.
+			paths, rf := drive.RepairPaths(b.Files), s.Lib.Drive.RepairData(b.Files.Key())
+			if parity.For(paths, rf) {
+				c.mu.Lock()
+				c.book, c.done, c.total, c.bookAt = wikiName(b.Files.DB)+" against its repair data", 0, 0, time.Now()
+				c.mu.Unlock()
+				bc.Repair = "ok"
+				rep, e := parity.Check(paths, rf, parity.Options{Stop: stop, Progress: func(d, t int64) {
+					c.mu.Lock()
+					c.done, c.total = d, t
+					c.mu.Unlock()
+				}})
+				switch {
+				case errors.Is(e, parity.ErrStopped):
+					err = dump.ErrCheckStopped
+				case e != nil:
+					bc.Repair = "could not be read: " + e.Error()
+				case len(rep.Damaged) > 0 && rep.Mendable:
+					n, e := parity.Mend(paths, rf, rep, parity.Options{})
+					bc.Mended = n
+					if e != nil {
+						bc.Repair = "mending stopped: " + e.Error()
+					}
+					rd.ForgetCache()
+				case len(rep.Damaged) > 0:
+					bc.Repair = fmt.Sprintf("damage in %d places is more than it can mend", len(rep.Unmendable))
+				}
+				if err != nil {
+					break
+				}
+			} else {
+				var total int64
+				for _, p := range paths {
+					if st, e := os.Stat(p); e == nil {
+						total += st.Size()
+					}
+				}
+				bc.RepairMB = parity.Size(total, parity.Options{}) >> 20
+			}
 			c.mu.Lock()
 			c.book, c.done, c.total, c.bookAt = wikiName(b.Files.DB), 0, 0, time.Now()
 			c.mu.Unlock()
@@ -118,7 +165,7 @@ func (s *Server) startCheck() error {
 				err = e
 				break
 			}
-			bc := &bookCheck{ID: b.ID, Name: wikiName(b.Files.DB), Streams: res.Streams, Damaged: res.Damaged, Index: res.Index}
+			bc.Streams, bc.Damaged, bc.Index = res.Streams, res.Damaged, res.Index
 			if len(res.Damaged) > 0 {
 				for _, o := range drive.OtherCopies(b.Files, s.Lib.Dir) {
 					bc.Copies = append(bc.Copies, filepath.Dir(filepath.Dir(o.Pairs[0].Index)))
@@ -203,4 +250,43 @@ func (s *Server) serveCheck(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	s.render(w, r, "check.html", map[string]interface{}{"PageTitle": "Check the drive", "Check": v, "Ready": books})
+}
+
+// protectBook makes repair data for a book, in the background, shown as
+// the check is.
+func (s *Server) protectBook(id string) error {
+	b := s.Lib.Get(id)
+	if b == nil || b.Reader() == nil {
+		return errors.New("no such Wikipedia")
+	}
+	c := &s.check
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if c.running {
+		return errors.New("the drive is being checked; wait for it to finish")
+	}
+	c.running, c.stop, c.err = true, make(chan struct{}), ""
+	c.book, c.done, c.total, c.bookAt = "Making repair data for "+wikiName(b.Files.DB), 0, 0, time.Now()
+	stop := c.stop
+	go func() {
+		defer sysutil.KeepAwake()()
+		os.MkdirAll(s.Lib.Drive.RepairDir, 0o755)
+		err := parity.Create(drive.RepairPaths(b.Files), s.Lib.Drive.RepairData(b.Files.Key()), parity.Options{Stop: stop, Progress: func(d, t int64) {
+			c.mu.Lock()
+			c.done, c.total = d, t
+			c.mu.Unlock()
+		}})
+		c.mu.Lock()
+		c.running, c.book = false, ""
+		if err != nil && !errors.Is(err, parity.ErrStopped) {
+			c.err = "making the repair data: " + err.Error()
+		}
+		for _, r := range c.results {
+			if r.ID == id && err == nil {
+				r.Repair, r.RepairMB = "ok", 0
+			}
+		}
+		c.mu.Unlock()
+	}()
+	return nil
 }
