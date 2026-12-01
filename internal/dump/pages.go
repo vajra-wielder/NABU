@@ -29,6 +29,7 @@ type Reader struct {
 	data  []ReaderAtCloser
 
 	streams *streamCache
+	worker  bool // a Worker: shares the index, which it does not close
 }
 
 // NewReader opens the data files of f for reading with ix.
@@ -45,12 +46,29 @@ func NewReader(f *Files, ix *Index) (*Reader, error) {
 	return r, nil
 }
 
+// Worker is a reader of the same dump with files of its own, for one of
+// several goroutines reading the whole dump at once: on Windows, reads
+// of one open file wait for each other (Go serializes them, to keep the
+// file's position), so a shared reader leaves all but one idle.
+func (r *Reader) Worker() (*Reader, error) {
+	w := &Reader{Files: r.Files, Index: r.Index, streams: r.streams, worker: true}
+	for _, p := range r.Files.Pairs {
+		d, _, err := OpenData(p.Data)
+		if err != nil {
+			w.Close()
+			return nil, err
+		}
+		w.data = append(w.data, d)
+	}
+	return w, nil
+}
+
 // Close releases all files.
 func (r *Reader) Close() error {
 	for _, d := range r.data {
 		d.Close()
 	}
-	if r.Index != nil {
+	if r.Index != nil && !r.worker {
 		r.Index.Close()
 	}
 	return nil

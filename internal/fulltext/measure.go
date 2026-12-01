@@ -20,16 +20,13 @@ import (
 func MeasureBuild(rd interface {
 	StreamCount() int
 	StreamBytes(s uint32) int64
-}, scan func(s uint32), workers int, d time.Duration) (total time.Duration, ok bool) {
+}, newScan func() (scan func(s uint32), done func()), workers int, d time.Duration) (total time.Duration, ok bool) {
 	n := rd.StreamCount()
 	if n == 0 {
 		return 0, false
 	}
 	if workers <= 0 {
-		workers = runtime.NumCPU() - 1
-		if workers < 1 {
-			workers = 1
-		}
+		workers = runtime.NumCPU()
 	}
 	// Every k-th bundle from a few starting points, so the sample covers
 	// the whole dump (its early and late parts differ).
@@ -57,6 +54,8 @@ func MeasureBuild(rd interface {
 		wg.Add(1)
 		go func() {
 			defer wg.Done()
+			scan, done := newScan()
+			defer done()
 			for s := range order {
 				scan(s)
 				atomic.AddInt64(&bytes, rd.StreamBytes(s))

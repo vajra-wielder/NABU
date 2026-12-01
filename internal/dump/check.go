@@ -48,7 +48,7 @@ var ErrCheckStopped = errors.New("dump: check stopped")
 // index.
 func (r *Reader) Check(opt CheckOptions) (CheckResult, error) {
 	if opt.Workers <= 0 {
-		opt.Workers = runtime.NumCPU() - 1
+		opt.Workers = runtime.NumCPU()
 		if opt.Workers < 1 {
 			opt.Workers = 1
 		}
@@ -82,6 +82,11 @@ func (r *Reader) Check(opt CheckOptions) (CheckResult, error) {
 		wg.Add(1)
 		go func() {
 			defer wg.Done()
+			wr := r // a reader of its own (see Worker): Windows reads one file one read at a time
+			if w, err := r.Worker(); err == nil {
+				wr = w
+				defer w.Close()
+			}
 			for {
 				s := atomic.AddInt64(&next, 1)
 				if s >= int64(n) {
@@ -97,10 +102,10 @@ func (r *Reader) Check(opt CheckOptions) (CheckResult, error) {
 				}
 				pair, start, end, err := ix.streamRange(uint32(s))
 				if err == nil {
-					if pair >= len(r.data) {
+					if pair >= len(wr.data) {
 						err = ErrStale
 					} else {
-						_, err = r.stream(pair, start, end)
+						_, err = wr.stream(pair, start, end)
 					}
 				}
 				if err != nil {

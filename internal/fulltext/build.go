@@ -93,7 +93,7 @@ type Progress func(done, total int64)
 
 // Options tune a build.
 type Options struct {
-	Workers   int // parallel decompression; default: all CPUs but one
+	Workers   int // parallel decompression; default: every CPU
 	MemBudget int // bytes for postings before spilling to disk
 	Progress  Progress
 	Stop      <-chan struct{} // closed to abandon the build
@@ -133,10 +133,8 @@ var ErrStopped = errors.New("fulltext: build stopped")
 func Build(rd *dump.Reader, out, tmpDir string, opt Options) error {
 	start := time.Now()
 	if opt.Workers <= 0 {
-		opt.Workers = runtime.NumCPU() - 1
-		if opt.Workers < 1 {
-			opt.Workers = 1
-		}
+		// Every processor: the one collecting the results is mostly idle.
+		opt.Workers = runtime.NumCPU()
 	}
 	if opt.MemBudget <= 0 {
 		opt.MemBudget = 128 << 20
@@ -179,8 +177,13 @@ func Build(rd *dump.Reader, out, tmpDir string, opt Options) error {
 		wg.Add(1)
 		go func() {
 			defer wg.Done()
+			wr := rd
+			if w, err := rd.Worker(); err == nil {
+				wr = w
+				defer w.Close()
+			}
 			for s := range jobs {
-				results <- scanStream(rd, site, s, rules, lang, titles)
+				results <- scanStream(wr, site, s, rules, lang, titles)
 			}
 		}()
 	}
@@ -889,7 +892,7 @@ func Estimate(rd *dump.Reader, d time.Duration, titles ...*Titles) (time.Duratio
 	site := rd.Site()
 	lang := Lang(rd.Files.DB, site)
 	rules := NewRules(Stopwords(lang), CapitalNames(lang))
-	reading, ok := MeasureBuild(rd.Index, func(s uint32) { scanStream(rd, site, s, rules, lang, t.sets) }, 0, d)
+	reading, ok := MeasureBuild(rd.Index, workerScan(rd, func(wr *dump.Reader, s uint32) { scanStream(wr, site, s, rules, lang, t.sets) }), 0, d)
 	if !ok {
 		return 0, false
 	}
@@ -900,4 +903,17 @@ func Estimate(rd *dump.Reader, d time.Duration, titles ...*Titles) (time.Duratio
 		took = 0 // already read, before the estimate
 	}
 	return took + time.Duration(float64(reading)*1.1), true
+}
+
+// workerScan makes, for each worker of MeasureBuild, a scan of its own
+// reader (see dump.Reader.Worker).
+func workerScan(rd *dump.Reader, scan func(wr *dump.Reader, s uint32)) func() (func(uint32), func()) {
+	return func() (func(uint32), func()) {
+		wr := rd
+		closeIt := func() {}
+		if w, err := rd.Worker(); err == nil {
+			wr, closeIt = w, func() { w.Close() }
+		}
+		return func(s uint32) { scan(wr, s) }, closeIt
+	}
 }
