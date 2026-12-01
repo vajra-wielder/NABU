@@ -1205,7 +1205,9 @@ func TestStudyBuildPhases(t *testing.T) {
 		r.f("%s: built from every %dth bundle in %s (%d articles, %d postings, %d runs); GC %d cycles, %.1f%% of the CPU, heap at most %d MB",
 			b.files.Key(), every, took.Round(time.Second), ix.Meta.Docs, ix.Meta.Postings, ix.Meta.Runs, after.NumGC-before.NumGC, 100*after.GCCPUFraction, peak>>20)
 		_ = gc
-		scaled := func(k string, scale float64) time.Duration { return time.Duration(ph[k] * scale * float64(time.Second)) }
+		scaled := func(k string, scale float64) time.Duration {
+			return time.Duration(ph[k] * scale * float64(time.Second))
+		}
 		whole := scaled("titles", 1) + scaled("reading", every) + scaled("merging", every) + scaled("writing", every)
 		r.f("  phases: titles %s, reading %s (waiting for runs %s), merging %s, writing %s",
 			scaled("titles", 1).Round(time.Second), scaled("reading", 1).Round(time.Second), scaled("waiting for runs", 1).Round(time.Second), scaled("merging", 1).Round(time.Second), scaled("writing", 1).Round(time.Second))
