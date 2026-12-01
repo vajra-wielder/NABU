@@ -19,87 +19,87 @@
     study_test.go:107:   dropped as in over 40% of articles: 
     study_test.go:107: articles: 88.4 MB, of which titles 145.9 MB (20.1 bytes a title)
     study_test.go:134: written to ..\..\docs\realtest\fts-study-enwiki.txt
---- PASS: TestStudySize (181.74s)
+--- PASS: TestStudySize (225.13s)
 === RUN   TestStudySearch
     study_test.go:107: enwiki-20261101: each query twice (the second with the file in the computer's memory); times in milliseconds
     study_test.go:107:   query                             matches  lists   dict   lists   merge  titles  search snip1by1   snip||
-    study_test.go:107:   theory of relativity (1st)           3394 148819    0.0     5.8     0.0    14.9    33.7     99.4     28.8
-    study_test.go:107:   theory of relativity                 3394 148819    0.0     4.8     0.6     0.0     6.7     83.0     18.4
-    study_test.go:107:   largest desert (1st)                11692 405169    1.9     8.7     0.0     8.0    43.5    132.3     20.5
-    study_test.go:107:   largest desert                      11692 405169    0.0    18.1     0.0     0.0    31.9    132.0     25.4
-    study_test.go:107:   invented the telephone (1st)         1853  86372    0.9     3.8     0.0    11.1    52.2    116.7     15.6
-    study_test.go:107:   invented the telephone               1853  86372    0.0     3.6     1.6     0.0     5.8    118.7     14.7
-    study_test.go:107:   capital of Mongolia (1st)            3070 307113    0.0    10.1     0.0     0.0    41.9    136.3     16.2
-    study_test.go:107:   capital of Mongolia                  3070 307113    2.0    13.0     0.0     0.0    19.0    106.4     24.5
-    study_test.go:107:   boiling point of water (1st)         2798 967229    0.6    27.2     0.0     0.0   130.3    181.0     15.1
-    study_test.go:107:   boiling point of water               2798 967229    0.0    36.2     0.0     0.0    98.1    131.8     26.2
-    study_test.go:107:   first moon landing (1st)             5316 2965618    1.8   157.5     8.5     0.0   231.6     86.5     17.0
-    study_test.go:107:   first moon landing                   5316 2965618    0.0   134.1     7.4     0.0   165.9     72.0     16.7
-    study_test.go:107:   chlorophyll (1st)                    1650   1592    0.0     2.1     0.0    10.7    28.8    107.5     22.7
-    study_test.go:107:   chlorophyll                          1650   1592    0.0     0.0     0.0     0.0     0.8    118.8     18.1
-    study_test.go:107:   migration of birds (1st)             6416 116694    2.9     5.3     2.9     0.0    37.8    139.9     21.6
-    study_test.go:107:   migration of birds                   6416 116694    0.0    13.1     2.9     0.0    19.0    146.3     16.4
-    study_test.go:107:   Silk Road trade (1st)                3019 775422    0.0    41.9     0.0     0.0    75.9     97.1     18.6
-    study_test.go:107:   Silk Road trade                      3019 775422    0.0    31.2     0.0     0.0    51.9    152.2     26.3
-    study_test.go:107:   volcanic eruption (1st)              5776  29826    1.3     1.1     0.0     4.0    33.3    155.8     28.5
-    study_test.go:107:   volcanic eruption                    5776  29826    0.0     1.0     0.0    25.9    53.6     91.6     16.5
-    study_test.go:107:   how to purify water (1st)            1295 431796    2.1    21.0     1.5    16.5    56.7    159.2     26.5
-    study_test.go:107:   how to purify water                  1295 431796    0.0    25.4     0.0     0.0    47.9    131.5     25.2
-    study_test.go:107:   first aid burns (1st)                5520 2953116    0.6   141.1     8.6     6.0   206.0     84.8     13.8
-    study_test.go:107:   first aid burns                      5520 2953116    0.0   106.1     0.0     0.0   141.9     57.8     25.0
-    study_test.go:107:   edible wild plants (1st)             1712 265440    0.0    13.0     3.7    10.2    64.2    151.0     24.5
-    study_test.go:107:   edible wild plants                   1712 265440    0.0    20.9     1.8     0.0    40.3    117.3     16.2
-    study_test.go:107:   broken bone splint (1st)               79 183018    2.5     1.1     0.0     7.0    10.5    126.0     18.6
-    study_test.go:107:   broken bone splint                     79 183018    0.0     5.8     0.0     0.0    10.6     77.8     14.7
-    study_test.go:107:   solar eclipse (1st)                  4263  62635    2.6     0.5     0.0     6.4    12.4    119.6     23.6
-    study_test.go:107:   solar eclipse                        4263  62635    0.0     1.8     0.0     0.0     5.2    112.3     21.4
-    study_test.go:107:   world war (1st)                    517154 2234412    0.0   147.5    32.3     0.0   270.2     76.2     14.5
-    study_test.go:107:   world war                          517154 2234412    0.0    85.5    18.9     0.0   172.6     66.0     18.6
-    study_test.go:107:   football club (1st)                248280 1202398    1.2    46.9     7.0     0.0   107.7    137.5     14.7
-    study_test.go:107:   football club                      248280 1202398    0.0    50.9    15.6     0.0   118.4    117.6     24.1
-    study_test.go:107:   united states army (1st)           150548 2905269    1.5   180.4    26.0     0.0   264.0     92.2     17.3
-    study_test.go:107:   united states army                 150548 2905269    0.0   152.0    28.2     0.0   274.9     66.1     13.7
-    study_test.go:107:   US army (1st)                       62928 830411    0.0    33.0     8.5     0.0    95.0    124.1     24.9
-    study_test.go:107:   US army                             62928 830411    0.0    49.7    16.3     0.0    76.0    108.5     22.8
-    study_test.go:107:   river (1st)                        556836 512533    0.0    34.6     0.0     0.0    88.1    103.6     19.7
-    study_test.go:107:   river                              556836 512533    0.0    35.0     0.0     5.1    76.2     73.4     12.7
-    study_test.go:107:   village in poland (1st)             67429 791544    0.0    28.1     2.0     3.1    98.3     94.1     25.5
-    study_test.go:107:   village in poland                   67429 791544    0.0    28.1     2.0     0.0    63.1     66.6     11.3
-    study_test.go:107:   american politician (1st)          159680 1892349    2.1    61.8     8.4     0.0   175.1    105.7     16.3
-    study_test.go:107:   american politician                159680 1892349    0.0    79.4    15.2     0.0   141.7     66.3     13.5
-    study_test.go:107:   population census (1st)            242549 876169    0.0    32.1     0.0     0.0    64.0     94.0     13.6
-    study_test.go:107:   population census                  242549 876169    0.0    30.5     4.2     0.0    45.7     81.7     14.5
-    study_test.go:107:   album released (1st)               449141      0    0.3     0.0     0.0     0.0    58.6     83.3     14.8
-    study_test.go:107:   album released                     449141      0    0.0     0.0     0.0     0.0    35.6    109.2     17.9
-    study_test.go:107:   photosynthesis light reaction (1st)      589 436020    3.3    13.1     4.5    21.0    33.2    153.1     20.0
-    study_test.go:107:   photosynthesis light reaction         589 436020    0.0    22.0     2.0     0.0    30.4    144.7     20.6
-    study_test.go:107:   Napoleon Bonaparte (1st)             6043  38016    5.7     2.3     0.0     9.4    47.6    142.3     22.0
-    study_test.go:107:   Napoleon Bonaparte                   6043  38016    0.0     4.8     0.0     0.0     5.7    122.7     23.2
-    study_test.go:107:   Mount Everest expedition (1st)       1355 220664    1.5     8.2     0.0    34.9    60.7    157.5     24.1
-    study_test.go:107:   Mount Everest expedition             1355 220664    0.0    21.2     0.0     0.0    21.3    130.2     25.8
-    study_test.go:107:   penicillin discovery (1st)            462 107119    0.0    10.3     0.0    31.8    13.6    174.6     30.7
-    study_test.go:107:   penicillin discovery                  462 107119    0.0     0.6     0.0     0.0    10.8    146.2     23.4
-    study_test.go:107:   earthquake tsunami (1st)             5741  47723    3.9     0.6     0.0     9.2    42.9    157.7     28.4
-    study_test.go:107:   earthquake tsunami                   5741  47723    0.0     1.9     0.0     0.0     4.6     97.8     33.2
-    study_test.go:107:   Einstein (1st)                      10563  10413    0.0     2.5     0.0     0.0    54.8    132.2     17.2
-    study_test.go:107:   Einstein                            10563  10413    0.0     0.5     0.0     8.1    14.7     89.4     13.0
-    study_test.go:107:   average (2nd runs)                                  0.1    32.6     3.9     1.3    59.7    104.5     19.8
-    study_test.go:107:   the 20 snippets one by one (2nd runs, average): reading the articles 97.0 ms, wikitext to text 4.8 ms, finding the words 2.8 ms; 274 kB of wikitext
+    study_test.go:107:   theory of relativity (1st)           3394 148819    0.0    11.7     0.0    29.3   180.7    170.9     31.7
+    study_test.go:107:   theory of relativity                 3394 148819    0.0    19.3     0.0     0.0    16.5    172.7     51.9
+    study_test.go:107:   largest desert (1st)                11692 405169    1.0    31.4     0.0    13.0   101.3    182.6     41.1
+    study_test.go:107:   largest desert                      11692 405169    0.0    35.5     5.5     0.0    45.1    185.4     43.5
+    study_test.go:107:   invented the telephone (1st)         1853  86372    0.7     0.0     9.2    21.4    83.6    186.7     40.8
+    study_test.go:107:   invented the telephone               1853  86372    0.0     7.6     0.0     0.0    14.1    188.8     43.8
+    study_test.go:107:   capital of Mongolia (1st)            3070 307113    3.2    18.1     0.0    10.2   109.1    160.2     38.6
+    study_test.go:107:   capital of Mongolia                  3070 307113    0.0    26.5     0.0     0.0    29.8    174.8     32.5
+    study_test.go:107:   boiling point of water (1st)         2798 967229    9.5   101.1     0.0    11.5   196.1    197.8     45.0
+    study_test.go:107:   boiling point of water               2798 967229    0.0   101.3     0.0     0.0   148.5    193.7     33.7
+    study_test.go:107:   first moon landing (1st)             5316 2965618   10.1   315.3    10.3     0.0   410.4    142.7     36.3
+    study_test.go:107:   first moon landing                   5316 2965618    0.0   293.7    10.8     0.0   356.5    167.7     31.8
+    study_test.go:107:   chlorophyll (1st)                    1650   1592    0.0     7.4     0.0    23.9    42.4    182.3     32.3
+    study_test.go:107:   chlorophyll                          1650   1592    0.0     0.9     0.0     0.0     0.5    193.0     38.9
+    study_test.go:107:   migration of birds (1st)             6416 116694    1.2     9.3     0.0     0.0    79.4    184.0     33.8
+    study_test.go:107:   migration of birds                   6416 116694    0.0    12.9     0.0     0.0    27.5    190.3     49.2
+    study_test.go:107:   Silk Road trade (1st)                3019 775422    1.5    76.3     0.0     4.7   159.0    198.7     39.0
+    study_test.go:107:   Silk Road trade                      3019 775422    0.0    74.9     0.0     0.0   108.0    206.3     52.6
+    study_test.go:107:   volcanic eruption (1st)              5776  29826    4.1     2.3     0.0     6.2    61.4    193.4     36.9
+    study_test.go:107:   volcanic eruption                    5776  29826    0.0     7.6     0.0    34.8    60.9    202.6     36.7
+    study_test.go:107:   how to purify water (1st)            1295 431796    0.0    38.3     0.0    53.1   125.0    182.2     39.9
+    study_test.go:107:   how to purify water                  1295 431796    0.0    39.3     0.0     0.0    54.9    182.9     39.8
+    study_test.go:107:   first aid burns (1st)                5520 2953116    1.8   442.0     8.7    25.1   432.7    170.5     35.6
+    study_test.go:107:   first aid burns                      5520 2953116    0.0   299.3    10.3     0.0   316.9    158.2     45.7
+    study_test.go:107:   edible wild plants (1st)             1712 265440    0.5    19.9     0.0    34.5   118.0    176.0     37.4
+    study_test.go:107:   edible wild plants                   1712 265440    0.0    29.6     0.0     0.0    57.4    184.7     38.3
+    study_test.go:107:   broken bone splint (1st)               79 183018    0.0    20.2     0.0     4.0    34.0    198.2     33.8
+    study_test.go:107:   broken bone splint                     79 183018    0.0    22.9     0.0     0.0    23.4    187.5     40.5
+    study_test.go:107:   solar eclipse (1st)                  4263  62635    2.8     1.5     0.0     6.0    27.2    164.9     32.6
+    study_test.go:107:   solar eclipse                        4263  62635    0.0     5.3     4.2     0.0    11.4    158.3     38.1
+    study_test.go:107:   world war (1st)                    517154 2234412    0.9   221.6    48.0     0.0   402.3    169.5     40.4
+    study_test.go:107:   world war                          517154 2234412    0.0   256.2    41.6     0.0   328.5    159.5     38.8
+    study_test.go:107:   football club (1st)                248280 1202398    0.0   138.4    40.4     0.0   261.9    162.5     40.5
+    study_test.go:107:   football club                      248280 1202398    0.0   116.9    23.6     0.0   187.2    185.0     34.4
+    study_test.go:107:   united states army (1st)           150548 2905269    0.8   266.7    31.5     0.0   566.2    160.3     34.4
+    study_test.go:107:   united states army                 150548 2905269    0.0   292.2    32.3     0.0   515.1    156.6     65.3
+    study_test.go:107:   US army (1st)                       62928 830411    1.2    78.0    14.0     0.0   162.4    152.6     35.3
+    study_test.go:107:   US army                             62928 830411    0.0    72.0    23.1     0.0   102.5    168.4     32.5
+    study_test.go:107:   river (1st)                        556836 512533    0.0    51.7     0.0     0.0   115.3    124.6     28.7
+    study_test.go:107:   river                              556836 512533    0.0    58.0     4.2     0.0   112.5    120.2     31.0
+    study_test.go:107:   village in poland (1st)             67429 791544    6.3    68.3     3.2    18.1   162.5    154.4     28.1
+    study_test.go:107:   village in poland                   67429 791544    0.0    73.6     5.5     0.0   121.5    161.9     33.8
+    study_test.go:107:   american politician (1st)          159680 1892349    1.1   164.9    24.5     0.0   318.9    174.2     35.4
+    study_test.go:107:   american politician                159680 1892349    0.0   157.9    30.1     0.0   301.2    179.8     37.5
+    study_test.go:107:   population census (1st)            242549 876169    0.0    76.0    11.7     0.0   157.5    180.0     33.5
+    study_test.go:107:   population census                  242549 876169    0.0    74.5    12.0     0.0   104.7    178.8     33.7
+    study_test.go:107:   album released (1st)               449141      0    3.4     0.0     0.0     0.0   153.6    144.1     32.4
+    study_test.go:107:   album released                     449141      0    0.0     0.0     0.0     0.0    84.6    161.3     33.3
+    study_test.go:107:   photosynthesis light reaction (1st)      589 436020    3.2    28.5     0.0    75.3    71.9    190.5     33.9
+    study_test.go:107:   photosynthesis light reaction         589 436020    0.0    35.5     0.0     0.0    61.9    206.8     39.9
+    study_test.go:107:   Napoleon Bonaparte (1st)             6043  38016    2.5     1.1     0.0    11.8    60.7    168.4     31.8
+    study_test.go:107:   Napoleon Bonaparte                   6043  38016    0.0     2.1     0.0     0.0     8.7    167.3     33.6
+    study_test.go:107:   Mount Everest expedition (1st)       1355 220664    1.1    20.0     0.0    52.5    73.8    199.1     39.5
+    study_test.go:107:   Mount Everest expedition             1355 220664    0.0    23.1     0.0     0.0    27.4    187.3     32.4
+    study_test.go:107:   penicillin discovery (1st)            462 107119    0.0     8.1     0.0    62.1    21.4    207.7     42.6
+    study_test.go:107:   penicillin discovery                  462 107119    0.0     9.6     0.6     0.0    10.9    200.2     43.6
+    study_test.go:107:   earthquake tsunami (1st)             5741  47723    1.4     3.1     0.0     6.1    69.0    178.1     34.1
+    study_test.go:107:   earthquake tsunami                   5741  47723    0.0     8.7     0.0     0.0    10.3    178.7     36.8
+    study_test.go:107:   Einstein (1st)                      10563  10413    2.9     0.0     0.0     0.0    65.2    155.3     31.8
+    study_test.go:107:   Einstein                            10563  10413    0.0     4.0     0.0    14.4    29.4    167.7     30.0
+    study_test.go:107:   average (2nd runs)                                  0.0    72.0     6.8     1.6   109.3    177.6     39.1
+    study_test.go:107:   the 20 snippets one by one (2nd runs, average): reading the articles 165.8 ms, wikitext to text 7.1 ms, finding the words 4.6 ms; 274 kB of wikitext
     study_test.go:107:   (lists: postings read; dict/lists/merge/titles: the stages of a search; search: all of it;
     study_test.go:107:    snip1by1: the 20 snippets one after another from whole articles, as NABU did;
     study_test.go:107:    snip||: side by side from the paragraphs with the words, as it does now)
     study_test.go:134: written to ..\..\docs\realtest\fts-study-enwiki.txt
---- PASS: TestStudySearch (15.27s)
+--- PASS: TestStudySearch (26.89s)
 === RUN   TestStudyBuild
     study_test.go:107: enwiki-20261101: 2000 of 883890 bundles, 16446 articles, 158.8 MB of wikitext, on one CPU:
-    study_test.go:107:   reading (decompress, XML)    8.6 s  67.3%
-    study_test.go:107:   wikitext to plain text      1.5 s  11.9%
-    study_test.go:107:   words and counting          2.7 s  20.8%
-    study_test.go:107:   so the whole dump: about 94 min on one CPU, 13 min on 7 (the rest of a build is sorting and writing)
+    study_test.go:107:   reading (decompress, XML)   18.1 s  66.3%
+    study_test.go:107:   wikitext to plain text      3.3 s  12.2%
+    study_test.go:107:   words and counting          5.9 s  21.4%
+    study_test.go:107:   so the whole dump: about 201 min on one CPU, 29 min on 7 (the rest of a build is sorting and writing)
     study_test.go:134: written to ..\..\docs\realtest\fts-study-enwiki.txt
---- PASS: TestStudyBuild (13.06s)
+--- PASS: TestStudyBuild (27.89s)
 === RUN   TestStudySnippets
-    study_test.go:107: enwiki-20261101: 600 snippets; from the whole article 0.2 ms each, from the paragraph 0.2 ms each (1× faster)
+    study_test.go:107: enwiki-20261101: 600 snippets; from the whole article 0.6 ms each, from the paragraph 0.3 ms each (2× faster)
     study_test.go:107:   the same snippet 591 times (98%); words marked in both 597
     study_test.go:107:   some that differ:
     study_test.go:107:   "boiling point of water" in List of boiling and freezing information of solvents:
@@ -127,7 +127,7 @@
             whole: … ring alters pharmacokinetic properties and receptor binding affinity. <mark>Discovery</mark> The first chemical compounds of the cephalosporin group were isolated from Cephalosporium acremonium, a cephalosporin-producing fungus first …
             paragraph: <mark>Discovery</mark> The first chemical compounds of the cephalosporin group were isolated from Cephalosporium acremonium, a cephalosporin-producing fungus first discovered by Giuseppe Brotzu in 1948 from a sewage outfall off the Sardinian …
     study_test.go:134: written to ..\..\docs\realtest\fts-study-enwiki.txt
---- PASS: TestStudySnippets (4.48s)
+--- PASS: TestStudySnippets (11.24s)
 === RUN   TestStudyWords
     study_test.go:107: enwiki-20261101: 7886243 words in the index
     study_test.go:107:   kind                                    words    in one     postings         room
@@ -141,9 +141,9 @@
     study_test.go:107:   other scripts, for example: давыдов(24) ниязов(6) холм(13) الدولي(21) สะ(338) た男(57) 万葉(25) 古乐(8) 山堂(15) 术研(34) 田大(36) 证人(27) 경선(10)
     study_test.go:107:   over 15 letters, for example: akatsukigakuenmae(1) andriamanotriarivo(1) arbeiterinnenverband(1) autotransfusionist(3) darlehnskassenverein(1) fernmeldegeschichte(1) festkorperphysik(5) friedensinstrument(1) geschlechterkampfes(1) gondwanatherioidea(1) gwaeumbodhisavtta(1) hysteropezizella(4) interdiciplinare(1) jetavanapokkharani(1) kapitalanlagegesellschaft(9) katajjausivallaat(1) kaveerattanakajon(2) lepidopterologen(1) methanomassiliicoccus(3) monochloropropanols(1) mrikandeswarapura(1) neverendinglasting(1) operationsstottebataljon(1) pseudoargentostriata(2) pseudothalmanninella(1) ramacharitmanasa(1) regionalschnellbahnen(1) representaciones(57) rungnopphakhunsi(6) thirupparuthikundram(1)
     study_test.go:107:   words, for example: aanandhi(7) aayannar(1) abbasiabad(1) abdull(62) abhangasena(1) abogados(208) absolver(23) acampo(100) acerbum(10) achthuizen(13) acrinathrin(3) adadelta(4) addressor(1) adhikamasa(1) administivo(1) adunagar(1) aeluropsis(1) aeterum(1) aflaj(77) afẕalabad(1) agdq(11) agiulfus(2) agripa(16) ahasan(29) ahtaj(2) ailleag(1) aisccuf(1) ajigbotosho(1) akimetes(2) akritopoulos(1)
-    study_test.go:107:   commonest section headings (in % of 12544 sampled articles): references 89%, external links 44%, see also 24%, history 13%, notes 6%, career 6%, further reading 4%, personal life 4%, biography 4%, bibliography 3%, early life 3%, reception 3%, description 3%, geography 3%, background 3%, cast 3%, plot 3%, sources 2%, track listing 2%, demographics 2%, early life and education 2%, education 2%, awards 2%, personnel 2%, results 2%, production 2%, honours 2%, discography 1%, charts 1%, gallery 1%, filmography 1%, career statistics 1%, distribution 1%, life 1%, club career 1%, death 1%, population 1%, international career 1%, legacy 1%, critical reception 1%
+    study_test.go:107:   commonest section headings (in % of 12544 sampled articles): references 89%, external links 44%, see also 24%, history 13%, notes 6%, career 6%, further reading 4%, personal life 4%, biography 4%, bibliography 3%, early life 3%, reception 3%, description 3%, geography 3%, background 3%, cast 3%, plot 3%, sources 2%, track listing 2%, demographics 2%, early life and education 2%, education 2%, awards 2%, personnel 2%, results 2%, production 2%, honours 2%, discography 1%, charts 1%, gallery 1%, filmography 1%, career statistics 1%, distribution 1%, life 1%, club career 1%, death 1%, population 1%, international career 1%, critical reception 1%, legacy 1%
     study_test.go:134: written to ..\..\docs\realtest\fts-study-enwiki.txt
---- PASS: TestStudyWords (8.32s)
+--- PASS: TestStudyWords (8.02s)
 === RUN   TestStudyTitleVocab
     study_test.go:107: enwiki-20261101: 19357214 titles (redirects too); of 1 word 2232819, 2: 8006764, 3: 4538200, 4: 2288739, 5: 1162138, 6 or more: 1037519; 2894093 distinct words in them
     study_test.go:107:   words in a title (or a form of one, a year, a survival word): 2730156 words, 864091261 postings, 1229.6 MB (96%)
@@ -151,18 +151,19 @@
     study_test.go:107:   the commonest words in no title (articles): ubtvqh15(922) commended(824) ffff99(798) debruge(794) tallerico(653) musicnotes(630) ffbbbb(612) ffcccc(609) ffdab9(583) ccffcc(574) cc9966(528) eeeeee(506) dcdcdc(490) ddffdd(487) ffffbb(463) ccccff(444) rightarrow(441) pingzhangshi(428) catsoulis(428) 2ot(401) felperin(396) hitseekers(396) entstehung(393) darstellung(387) dundoo(374) saltafresia(366) shilang(355) qh15(347) rs226(347) malerei(344) applotment(342) hajacos(318) 2lp(317) casstevens(316) margotin(314) beispiel(308) finalizacion(307) tuteja(302) ffebcd(300) bestanddeelnr(299) ddeeff(298) auflage(297) toshinsky(294) verwaltungskreis(288) aufsatze(283) afeeee(281) niebank(280) striegle(273) stgr(273) kenntnis(270) zoladz(263) rhq(262) gudwin(257) tavakilian(254) 0630(253) oxoid(245) rs220(242) meaox(242) ffffcc(241) eisenbeis(237) 0930(236) timess(236) coupeaux(234) bigl(233) thamnophilinae(233) publikliga(231) khopyorsko(231) vortrage(229) rechtshaffen(228) nyayapati(226) 0730(225) savlov(224) furnariinae(224) albumism(223) karmazyn(222) duckles(222) koimoi(217) franich(217) fiordiligi(216) gesprach(215) their(212) ortsgemeinden(211) ronkay(207) carvaghs(207) bemerkungen(203) sawdey(202) allsv(201) ddddff(201) cccccc(200) 0530(199) efefef(198) ededed(197) краснознамённая(193) olewnick(190) easlea(188) bubbleblabber(188) kimlinger(187) sportsfield(185) hatwan(178) behandlung(177) erbland(176) plotnikoff(174) wolach(172) anfange(170) masterfonics(169) rytlewski(169) douresseaux(168) ḩajji(167) linnavuori(167) stupaczuk(166) krankheiten(166) ksajikian(165) vozick(163) earmilk(162) kommentar(162) dddddd(161) bernacchini(161) skizzen(161) rcin(160) cdcd(159) fy2024(158) orchadian(158) bonaime(158) anmerkungen(157) diliff(157) wirken(156) zimmitti(155) puplesis(153) vyavahare(152) quereinhaus(151) lesebuch(150) leftrightarrow(149) feldartillerie(148) mtendaji(148) bibbiani(147) v8t(147) qe7(146) briefwechsel(145) stadtteile(145) vergleich(144) eleicoes(144) ozdikmen(144) consolidado(143) fy2022(143) baukunst(142) redesignations(141) bhanage(141) ḩasanabad(140) efef(140) bojalad(139)
     study_test.go:107:   some words in no title: 4sf(3) aafiah(1) aargaard(1) abakwazidenge(2) abdelsadok(2) aberade(1) abiwu(1) abrəham(1) acagcheme(2) achawananthakun(1) acosmetus(1) adamatis(1) adelsvard(1) adisvara(1) adroft(1) aelfae(1) afalata(1) afrikanist(3) agatc(3) aghnahoo(2) agriculturebldg(1) ahatton(1) ahuliyadda(1) ainau(2) aivres(1) akadar(1) akheru(1) akomfo(2) akwambea(1) alanki(3) albieis(2) aldimiro(1) alexenauer(1) aliarmas(1) aljymyma(1) allholz(1) almirali(1) alplerseil(1) alteniero(2) aluocheolod(1) amakhian(1) amaxosa(1) ame2020(3) amincor(2) amoraphan(1) amtikini(1) analupe(2) anbindungsleitung(5) andistha(1) anecdotee(2) angilucci(1) animoi(1) annaher(1) anpaq(1) anthiyoor(1) antoninska(3) anyelen(1) apatinski(2) apollitical(1) aprimoramento(1) arabasuta(2) ararso(3) arcelles(1) ardanish(1) arfeld(3) arilangga(1) arkopodi(1) arnfjardarvik(1) arreti(1) artesha(1) arulai(3) asahikasei(1) aserm(1) ashuikeka(1) asoellidae(1) assjer(1) astucio(2) atcce(1) atiabi(1) atrw(1) aubat(1) augartenhotel(1) aurianne(5) auszugstraditionen(1) avadhudha(1) avichar(1) awareib(1) ayakanakkar(2) aysshen(2) aziela(21) aṭakaṭṭu(1) babayanju(1) bachevskaya(1) badenhaupt(1) bafanah(2) bagwalikhet(1) baiguratik(1) bajorrelieve(1) bakurian(1) balchensgate(1)
     study_test.go:107:   titles of 2 words in the text: 69928 found in 2+ sampled articles (about 223986790 postings, 21.9% more); narrowing their words by half: 150638 (177102900, 17.3%)
-    study_test.go:107:     the commonest: world war, war ii, york city, north america, de la, studio album, football league, television series, south africa, state university, civil war, vice president, national team, first round, african american, general election, world cup, professional footballer, football team, film festival, rural district, air force, railway station, roman catholic, first team, football player, music video, first season, rock band, north east, south wales, gold medal, first world, take place, north west, north american, south east, catholic church, post office, professional football
+    study_test.go:107:     the commonest: world war, war ii, york city, north america, de la, studio album, football league, television series, south africa, state university, civil war, vice president, national team, first round, african american, general election, world cup, professional footballer, football team, film festival, rural district, air force, railway station, roman catholic, first team, football player, music video, first season, north east, rock band, south wales, gold medal, first world, take place, north west, north american, south east, catholic church, post office, professional football
     study_test.go:107:   titles of 3 words in the text: 10525 found in 2+ sampled articles (about 23275842 postings, 2.3% more); narrowing their words by half: 35669 (30947836, 3.0%)
-    study_test.go:107:     the commonest: world war ii, first world war, united states army, international film festival, national football league, major league baseball, united states census, united states navy, american civil war, roman catholic church, los angeles california, united states department, united states canada, ice hockey player, rugby union player, grade ii listed, national football team, fifa world cup, president united states, united states senate, california united states, uk singles chart, australian rules footballer, professional ice hockey, united states house, central business district, united states america, texas united states, independent school district, royal air force, salt lake city, national hockey league, university california berkeley, oxford university press, air force base, people republic china, american football player, wall street journal, order british empire, 2012 summer olympics
+    study_test.go:107:     the commonest: world war ii, first world war, united states army, national football league, international film festival, major league baseball, united states census, united states navy, american civil war, roman catholic church, los angeles california, united states department, united states canada, ice hockey player, rugby union player, grade ii listed, national football team, fifa world cup, president united states, united states senate, uk singles chart, california united states, australian rules footballer, united states house, professional ice hockey, central business district, united states america, texas united states, independent school district, royal air force, salt lake city, university california berkeley, air force base, oxford university press, national hockey league, people republic china, american football player, order british empire, wall street journal, social democratic party
     study_test.go:107:   titles of 4 words in the text: 2282 found in 2+ sampled articles (about 4220291 postings, 0.4% more); narrowing their words by half: 10446 (7673730, 0.7%)
-    study_test.go:107:     the commonest: united states census bureau, united states house representatives, southern province sri lanka, united states air force, united states supreme court, grade ii listed building, 2022 russian invasion ukraine, rio de janeiro brazil, united states marine corps, post world war ii, united states court appeals, supreme court united states, international union conservation nature, american academy arts sciences, university california los angeles, united states district court, fifa world cup qualification, united states presidential election, santo domingo dominican republic, pope john paul ii, twin towns sister cities, national heritage list england, united states virgin islands, san francisco bay area, north carolina chapel hill, commander order british empire, major league baseball draft, kansas city metropolitan area, outbreak world war ii, berlin international film festival, saint croix united states, 2020 united states census, middle east north africa, united states department defense, san juan puerto rico, united nations security council, united states department state, united states coast guard, local government act 1972, 2022 fifa world cup
+    study_test.go:107:     the commonest: united states census bureau, united states house representatives, southern province sri lanka, united states air force, united states supreme court, grade ii listed building, united states marine corps, 2022 russian invasion ukraine, post world war ii, rio de janeiro brazil, united states court appeals, supreme court united states, university california los angeles, american academy arts sciences, international union conservation nature, united states district court, fifa world cup qualification, santo domingo dominican republic, united states presidential election, pope john paul ii, twin towns sister cities, commander order british empire, north carolina chapel hill, san francisco bay area, united states virgin islands, national heritage list england, major league baseball draft, outbreak world war ii, kansas city metropolitan area, berlin international film festival, middle east north africa, 2020 united states census, saint croix united states, united states department defense, united states coast guard, san juan puerto rico, united states department state, united nations security council, united states military academy, dubai united arab emirates
     study_test.go:134: written to ..\..\docs\realtest\fts-study-enwiki.txt
---- PASS: TestStudyTitleVocab (135.65s)
+--- PASS: TestStudyTitleVocab (168.11s)
 === RUN   TestStudyBuildPhases
-    study_test.go:107: enwiki-20261101: built from every 20th bundle in 6m12s (362201 articles, 45466760 postings, 13 runs); GC 609 cycles, 6.6% of the CPU, heap at most 1090 MB
-    study_test.go:107:   phases: titles 1m51s, reading 3m54s (waiting for runs 2s), merging 23s, writing 1s
-    study_test.go:107:   the whole dump, multiplied up: about 1h27m50s (titles once, the rest x20); the estimate before a build says 49m15s
+    study_test.go:107: enwiki-20261101: built from every 20th bundle in 5m55s (362201 articles, 45466760 postings, 13 runs); GC 663 cycles, 6.2% of the CPU, heap at most 1095 MB
+    study_test.go:107:   phases: titles 1m26s, reading 3m59s (waiting for runs 2s), merging 24s, writing 3s
+    study_test.go:107:   the whole dump, multiplied up: about 1h30m4s (titles once, the rest x20); the estimate before a build says 24m48s
+    study_test.go:107:   reading the whole dump with 1, 2, 4 and all 8 processors: 1: 4h49m18s (one shared reader: 4h43m8s), 2: 2h34m44s (one shared reader: 2h44m12s), 4: 1h26m5s (one shared reader: 1h22m50s), 8: 50m33s (one shared reader: 46m26s)
     study_test.go:134: written to ..\..\docs\realtest\fts-study-enwiki.txt
---- PASS: TestStudyBuildPhases (374.51s)
+--- PASS: TestStudyBuildPhases (593.63s)
 PASS
-ok  	github.com/vajra-wielder/nabu/internal/fulltext	735.542s
+ok  	github.com/vajra-wielder/nabu/internal/fulltext	1063.807s

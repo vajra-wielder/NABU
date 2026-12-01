@@ -1,3 +1,3 @@
-NABU tests on real data, enwiki, 2026-12-01 06:52Z, MINGW64_NT-10.0-26300
-source code at d000826 Test results: enwiki, 2026-12-01
-4. studies of the search index               PASS           12m19s
+NABU tests on real data, enwiki, 2026-12-01 07:55Z, MINGW64_NT-10.0-26300
+source code at 6fc35e8 Builds and drive checks read with a file of their own per worker, on every processor
+4. studies of the search index               PASS           18m27s
