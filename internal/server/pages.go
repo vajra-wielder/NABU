@@ -117,6 +117,9 @@ func (s *Server) render(w http.ResponseWriter, r *http.Request, name string, dat
 	if data == nil {
 		data = map[string]interface{}{}
 	}
+	if _, ok := data["Offline"]; !ok {
+		data["Offline"] = s.Offline
+	}
 	data["Version"] = Version
 	data["Local"] = isLocal(r)
 	if isLocal(r) {

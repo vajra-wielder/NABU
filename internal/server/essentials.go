@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/vajra-wielder/nabu/internal/collect"
+	"github.com/vajra-wielder/nabu/internal/dump"
 	"github.com/vajra-wielder/nabu/internal/essentials"
 	"github.com/vajra-wielder/nabu/internal/library"
 	"github.com/vajra-wielder/nabu/internal/pictures"
@@ -90,7 +91,10 @@ func (s *Server) englishBook() *library.Book {
 	return nil
 }
 
-func (s *Server) startEssentials() error {
+func (s *Server) startEssentials(web bool) error {
+	if web && s.Offline {
+		return errors.New("NABU was started in offline mode")
+	}
 	b := s.englishBook()
 	if b == nil {
 		return errors.New("the Essentials are English Wikipedia articles: put English (or Simple English) Wikipedia on the drive first")
@@ -110,7 +114,7 @@ func (s *Server) startEssentials() error {
 	j.mu.Unlock()
 
 	go func() {
-		missing, firstErr := s.runEssentials(context.Background(), b, groups, func(what string, d, t int) {
+		missing, firstErr := s.runEssentials(context.Background(), b, groups, web, func(what string, d, t int) {
 			j.mu.Lock()
 			j.phase, j.pdone, j.ptotal = what, d, t
 			j.mu.Unlock()
@@ -131,7 +135,10 @@ func (s *Server) startEssentials() error {
 // calling step after each one. Online, their pictures are fetched first,
 // all together in batches (much quicker than one article at a time), so
 // the saved copies find them on the drive. phase says what is going on.
-func (s *Server) runEssentials(ctx context.Context, b *library.Book, groups []essentials.Group, phase func(string, int, int), step func()) (missing []string, firstErr string) {
+//
+// web: each article is fetched as it is now on the wiki on the web (a
+// few megabytes in all), and taken from the dump when it cannot be.
+func (s *Server) runEssentials(ctx context.Context, b *library.Book, groups []essentials.Group, web bool, phase func(string, int, int), step func()) (missing []string, firstErr string) {
 	if ps := s.Lib.Pictures(); ps != nil && s.settings().Pictures && !s.Offline {
 		var names []string
 		total, done := 0, 0
@@ -171,9 +178,28 @@ func (s *Server) runEssentials(ctx context.Context, b *library.Book, groups []es
 			}
 			slug = c.Slug
 		}
+		var live map[string]*dump.Page
+		if web {
+			phase("fetching the articles from "+b.Site().Host(), 0, 0)
+			var err error
+			if live, err = s.fetchLive(ctx, b, g.Titles); err != nil && firstErr == "" {
+				firstErr = "from the web: " + err.Error() + " (the dump's copies were used)"
+			}
+			phase("saving the articles", 0, 0)
+		}
 		for _, title := range g.Titles {
 			if ctx.Err() != nil {
 				return missing, firstErr
+			}
+			if p, ok := live[title]; ok {
+				html, it, files, err := s.savedCopy(b, p, name, true)
+				if err == nil {
+					it.Title = title
+					if _, err = s.collections.Add(slug, it, html, []byte(p.Text), files); err == nil {
+						step()
+						continue
+					}
+				}
 			}
 			// Saved again each time: brings copies up to date with the
 			// newest dump, and adds the pictures once online.
@@ -225,7 +251,7 @@ func (s *Server) MakeEssentials(ctx context.Context, progress func(what string, 
 	for _, g := range groups {
 		total += len(g.Titles)
 	}
-	missing, firstErr := s.runEssentials(ctx, b, groups, progress, func() {
+	missing, firstErr := s.runEssentials(ctx, b, groups, false, progress, func() {
 		done++
 		progress("saving the articles", done, total)
 	})

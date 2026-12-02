@@ -145,7 +145,7 @@
       mode: b.getAttribute('data-mode') || ''
     };
     b.disabled = true;
-    post(action, body, function (ok) {
+    post(action, body, function (ok, res) {
       b.disabled = false;
       if (!ok) return;
       if (action === 'shutdown') {
@@ -161,6 +161,10 @@
       }
       if (b.getAttribute('data-goto')) { location.href = b.getAttribute('data-goto'); return; }
       if (action === 'collection-refresh') { alert('Copies refreshed from the newest dumps on the drive.'); }
+      if (action === 'collection-refresh-web') {
+        var r = res || {};
+        alert((r.refreshed || 0) + ' article(s) saved again as they are now on the web' + (r.skipped ? '; ' + r.skipped + ' could not be fetched and keep their copy' : '') + '.');
+      }
       if (action === 'unsave' || action === 'forget' || action === 'collection-remove') {
         var li = b.closest ? b.closest('li') : null;
         if (li) { li.parentNode.removeChild(li); return; }

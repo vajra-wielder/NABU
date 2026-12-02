@@ -102,6 +102,16 @@ carries on when run again; run next month, it updates. Its times are kept in
 `.work/setup-log.txt`. [docs/FLIGHT-TESTS.md](docs/FLIGHT-TESTS.md) lists what to
 try once it is done, offline, with how long each takes.
 
+**Small updates.** A new dump brings the whole Wikipedia up to date (English: about
+23 GB), and stays the way to update everything. When the computer is online briefly,
+the articles that matter most can be updated on their own: **Update them from the web**
+(Saved & recent) fetches every Essentials article as it is now on English Wikipedia, a
+few megabytes, and **Update from the web** does the same for any collection. Their
+copies say so, and the rest of the library keeps its dump. (Wikimedia's daily change
+dumps were measured for this: English's are 0.9 to 1.4 GB a day, every edit of every
+page, talk pages included, kept for six weeks, so a month of them is bigger than a
+whole dump.)
+
 **Pulling the drive out in a hurry.** Once a page has loaded, the drive can be pulled
 out without ejecting it, at any moment:
 

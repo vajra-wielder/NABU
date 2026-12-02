@@ -172,7 +172,7 @@ func (s *Server) serveAPI(w http.ResponseWriter, r *http.Request) {
 			s.settingsMu.Unlock()
 		}
 	case "essentials":
-		err = s.startEssentials()
+		err = s.startEssentials(body.Mode == "web")
 	case "check-start":
 		err = s.startCheck()
 	case "check-stop":

@@ -26,9 +26,10 @@ type Item struct {
 	Wiki   string    `json:"wiki"` // readable wiki name
 	Host   string    `json:"host"` // e.g. "en.wikipedia.org"
 	Title  string    `json:"title"`
-	File   string    `json:"file"`   // the saved page, e.g. "Babylon.html"
-	Dump   string    `json:"dump"`   // dump date the copy was made from
-	Edited string    `json:"edited"` // last edit of the article in that dump
+	File   string    `json:"file"`           // the saved page, e.g. "Babylon.html"
+	Dump   string    `json:"dump"`           // dump date the copy was made from
+	Edited string    `json:"edited"`         // last edit of the article in that dump
+	Live   bool      `json:"live,omitempty"` // fetched from the wiki on the web, not a dump
 	Saved  time.Time `json:"saved"`
 }
 

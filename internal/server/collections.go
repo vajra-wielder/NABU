@@ -43,7 +43,7 @@ var savedPageTmpl = template.Must(template.New("saved").Parse(`<!DOCTYPE html>
 <div class="saved-head" dir="ltr"><b>NABU</b> · <a href="index.html">{{.Collection}}</a></div>
 <div class="reader"><main class="page">
 <h1 class="firstHeading" dir="auto">{{.Title}}</h1>
-<div class="tagline" dir="ltr"><span>Saved copy from {{.Wiki}}, dump of {{.Dump}}{{if .Edited}}, article last edited {{.Edited}}{{end}}. Saved {{.Saved}}.</span> <a href="{{.Original}}" rel="noopener">Original article ↗</a></div>
+<div class="tagline" dir="ltr"><span>Saved copy from {{.Wiki}}{{.From}}{{if .Edited}}, article last edited {{.Edited}}{{end}}. Saved {{.Saved}}.</span> <a href="{{.Original}}" rel="noopener">Original article ↗</a></div>
 <article class="mw-body">
 {{.Body}}
 </article>
@@ -63,7 +63,7 @@ var linkRe = regexp.MustCompile(`<a href="/([a-z0-9_]+(?:-\d{8})?)/wiki/([^"]*)"
 // savedCopy renders page into a self-contained HTML document. Links to
 // other articles point at the original wiki online and carry a data-t
 // tag, through which the collection's own copies take over.
-func (s *Server) savedCopy(b *library.Book, page *dump.Page, collection string) ([]byte, collect.Item, map[string][]byte, error) {
+func (s *Server) savedCopy(b *library.Book, page *dump.Page, collection string, live bool) ([]byte, collect.Item, map[string][]byte, error) {
 	site := b.Site()
 	host := site.Host()
 	db := b.Files.DB
@@ -119,11 +119,16 @@ func (s *Server) savedCopy(b *library.Book, page *dump.Page, collection string) 
 		css.WriteByte('\n')
 	}
 	it := collect.Item{Book: b.ID, Wiki: wikiName(b.Files.DB), Host: host, Title: page.Title,
-		Dump: b.Files.Date, Edited: page.Timestamp}
+		Dump: b.Files.Date, Edited: page.Timestamp, Live: live}
+	from := ", dump of " + dump.HumanDate(b.Files.Date)
+	if live {
+		it.Dump = ""
+		from = " on the web"
+	}
 	var buf bytes.Buffer
 	err := savedPageTmpl.Execute(&buf, map[string]interface{}{
 		"Lang": site.Lang, "Dir": dirOf(site), "Title": page.Title, "Collection": collection,
-		"CSS": template.CSS(css.String()), "Wiki": it.Wiki, "Dump": dump.HumanDate(b.Files.Date),
+		"CSS": template.CSS(css.String()), "Wiki": it.Wiki, "From": from,
 		"Edited": strings.SplitN(page.Timestamp, "T", 2)[0], "Saved": time.Now().Format("2 January 2006"),
 		"Original": "https://" + host + "/wiki/" + wikiPath(page.Title), "Body": template.HTML(body),
 	})
@@ -161,7 +166,7 @@ func (s *Server) collectInto(slug, bookID, title string) (*collect.Collection, e
 	if err != nil {
 		return nil, errors.New("no such article")
 	}
-	html, it, files, err := s.savedCopy(b, page, c.Name)
+	html, it, files, err := s.savedCopy(b, page, c.Name, false)
 	if err != nil {
 		return nil, err
 	}
@@ -209,6 +214,12 @@ func (s *Server) collectionAction(name string, body map[string]string) (interfac
 		return nil, s.collections.Rename(body["slug"], body["name"])
 	case "collection-delete":
 		return nil, s.collections.Delete(body["slug"])
+	case "collection-refresh-web":
+		done, failed, err := s.refreshFromWeb(body["slug"])
+		if err != nil {
+			return nil, err
+		}
+		return map[string]int{"refreshed": done, "skipped": failed}, nil
 	case "collection-refresh":
 		c, err := s.collections.Get(body["slug"])
 		if err != nil {

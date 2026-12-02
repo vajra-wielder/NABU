@@ -5,7 +5,7 @@
 <div class="toolbar">
   {{if .C.Items}}<a class="btn primary" href="/nabu/collections/{{.C.Slug}}/book">Read as one book</a>{{end}}
   {{if .Local}}
-  {{if .C.Items}}<button class="btn" data-action="collection-refresh" data-slug="{{.C.Slug}}" title="Save every article again from the newest dump on the drive">Refresh copies</button>{{end}}
+  {{if .C.Items}}<button class="btn" data-action="collection-refresh" data-slug="{{.C.Slug}}" title="Save every article again from the newest dump on the drive">Refresh copies</button>{{if not .Offline}} <button class="btn" data-action="collection-refresh-web" data-slug="{{.C.Slug}}" data-confirm="Fetch every article of this collection as it is now on the web? It takes a few seconds and a little data (about 50 KB an article); the rest of the library keeps its dump." title="Save every article again as it is now on the wiki on the web">Update from the web</button>{{end}}{{end}}
   <button class="btn" data-action="collection-rename" data-slug="{{.C.Slug}}" data-prompt="New name for this collection:" data-value="{{.C.Name}}">Rename</button>
   <button class="btn danger" data-action="collection-delete" data-slug="{{.C.Slug}}" data-confirm="Delete the collection “{{.C.Name}}” and its {{len .C.Items}} saved copies from the drive?" data-goto="/nabu/saved#collections">Delete collection</button>
   {{end}}
