@@ -54,15 +54,17 @@ jobs:
         with:
           go-version: "1.24.7"
           cache: false
-      - name: Install the ARM emulator
-        run: sudo apt-get update && sudo apt-get install -y qemu-user-static
+      - name: Set up the ARM emulator
+        uses: docker/setup-qemu-action@v3
+        with:
+          platforms: arm,arm64
       - name: Tests on ARMv6 and arm64
         env:
           GOTOOLCHAIN: local
           CGO_ENABLED: "0"
         run: |
-          GOARCH=arm GOARM=6 go test -exec qemu-arm-static ./...
-          GOARCH=arm64 go test -exec qemu-aarch64-static ./...
+          GOARCH=arm GOARM=6 go test ./...
+          GOARCH=arm64 go test ./...
 
   pen-drive:
     needs: [test, build-everywhere, raspberry-pi]

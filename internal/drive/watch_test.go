@@ -29,9 +29,21 @@ func TestWatchGoneAndBack(t *testing.T) {
 		}
 	}, func(n *Layout) { backAt <- n.Root })
 	time.Sleep(60 * time.Millisecond)
-	os.Rename(root, root+"-out")
-	if e := <-events; e != "gone" {
-		t.Fatal(e)
+	// On Windows a folder the watcher is looking at cannot be renamed for
+	// a moment: try again.
+	for i := 0; i < 50; i++ {
+		if err := os.Rename(root, root+"-out"); err == nil {
+			break
+		}
+		time.Sleep(20 * time.Millisecond)
+	}
+	select {
+	case e := <-events:
+		if e != "gone" {
+			t.Fatal(e)
+		}
+	case <-time.After(5 * time.Second):
+		t.Fatal("not noticed gone")
 	}
 	// Another drive appearing at that place is not this one.
 	os.MkdirAll(filepath.Join(root, Work), 0o755)

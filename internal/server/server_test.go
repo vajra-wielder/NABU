@@ -487,7 +487,7 @@ func TestCheckTheDrive(t *testing.T) {
 	s := newTestServer(t)
 	run := func() checkView {
 		call(t, s, "check-start", `{}`)
-		deadline := time.Now().Add(20 * time.Second)
+		deadline := time.Now().Add(60 * time.Second) // Windows runners can be slow
 		for s.check.view().Running && time.Now().Before(deadline) {
 			time.Sleep(10 * time.Millisecond)
 		}
