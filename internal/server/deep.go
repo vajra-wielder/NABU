@@ -125,10 +125,12 @@ type textSearch struct {
 // searchText runs a search inside articles, with snippets.
 func (s *Server) searchText(b *library.Book, q string, page int) *textSearch {
 	ts := &textSearch{Status: b.FTStatus(), Page: page}
-	ts.Minutes, ts.Size, ts.Measured = s.Lib.BuildEstimate(b)
 	ts.Building = ts.Status.State == library.FTBuilding || ts.Status.State == library.FTQueued
 	ft := b.FullText()
 	if ft == nil {
+		// Only when the page offers to build it: timing a build reads
+		// every title and part of the dump (English: gigabytes of memory).
+		ts.Minutes, ts.Size, ts.Measured = s.Lib.BuildEstimate(b)
 		return ts
 	}
 	const per = 20
