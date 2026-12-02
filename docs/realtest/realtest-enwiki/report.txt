@@ -1,19 +1,18 @@
-NABU real-data test  2026-11-30 12:18Z  MINGW64_NT-10.0-26300  NABU dev (windows/amd64, go1.24.7)
+NABU real-data test  2026-12-02 12:48Z  MINGW64_NT-10.0-26300  NABU dev (windows/amd64, go1.24.7)
 drive /c/Users/Dev/Projects/NABU-test  wiki enwiki
 NABU folder: C:\Users\Dev\Projects\NABU-test
   enwiki  2026-11-01  1 file(s), 22.8 GB: Wikipedia, en, 23139728 pages (19357214 in main namespace), main page "Main Page"
 [prepare] PASS in 0.4 s
-    title index 463M, full-text 1.6G, dumps 23G
-[check] PASS in 4319.2 s
-    enwiki-20261101: all 883890 bundles are intact (checked in 1 h 11 min).
-[startup] server answering after 0.4 s
-[titles] 20 requests, 0 failed, median 0.214s, max 0.594s
-[fulltext] 10 requests, 0 failed, median 0.216s, max 0.724s
-[long] 10 requests, 0 failed, median 0.352s, max 1.029s
-[odd] 14 requests, 0 failed, median 0.111s, max 1.129s
-[crawl] 3000 random articles, 1 failed, median 0.054s, max 596.834s, 2 over 2 s
-[failures] 1 total, first ones:
-    crawl FAIL 302 0 http://127.0.0.1:8765/enwiki/wiki/2008_Vintage_Yachting_Games
+    title index 463M, full-text 2.3G, dumps 23G
+[check] PASS in 1094.7 s
+      It has no repair data yet: nabu protect makes it (about 3% of its size), so damage can be mended without another drive.
+[startup] server answering after 0.5 s
+[titles] 20 requests, 0 failed, median 0.183s, max 0.707s
+[fulltext] 10 requests, 0 failed, median 0.219s, max 0.869s
+[long] 10 requests, 0 failed, median 0.366s, max 1.096s
+[odd] 14 requests, 0 failed, median 0.112s, max 1.041s
+[crawl] 3000 random articles, 0 failed, median 0.055s, max 1.229s, 0 over 2 s
+[failures] 0 total
 [server log] 0 error/panic lines
-[memory] server peak RSS 360 MB
+[memory] server peak RSS 2492 MB
 done. Full logs in /c/Users/Dev/Projects/NABU/docs/realtest/realtest-enwiki

@@ -1,3 +1,6 @@
-NABU tests on real data, enwiki, 2026-12-01 07:55Z, MINGW64_NT-10.0-26300
-source code at 6fc35e8 Builds and drive checks read with a file of their own per worker, on every processor
-4. studies of the search index               PASS           18m27s
+NABU tests on real data, enwiki, 2026-12-02 12:48Z, MINGW64_NT-10.0-26300
+source code at 433a27c CI: ARM emulator from setup-qemu-action; Windows test timing
+1. unit tests                                PASS           0m21s
+2. new readers against the old, on real articles PASS           0m00s
+3. realtest (NABU itself)                    PASS           35m38s
+4. studies of the search index               PASS           12m36s
