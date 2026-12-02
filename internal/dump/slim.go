@@ -29,8 +29,18 @@ import (
 // language, so this works for any Wikipedia.
 var slimKeep = map[int]bool{NSMain: true, NSFile: true, NSCategory: true, 100: true}
 
-// KeptBySlim reports whether pages of a namespace stay in a slim dump.
-func KeptBySlim(ns int) bool { return slimKeep[ns] }
+// KeptBySlim reports whether pages of a namespace of wiki db stay in a
+// slim dump: those above, and the content namespaces of other projects.
+func KeptBySlim(db string, ns int) bool { return slimKeep[ns] || ContentNS(db, ns) }
+
+// ContentNS reports whether pages of namespace ns of wiki db are read as
+// articles: the main namespace, and on the other projects their own
+// (even numbers from 100 to 698: the Cookbook and Wikijunior of
+// Wikibooks, the Appendix, Thesaurus and Reconstruction of Wiktionary;
+// talk pages have the odd numbers). Wikipedia's (Portal, Draft) are not.
+func ContentNS(db string, ns int) bool {
+	return ns == NSMain || (Project(db) != "wikipedia" && ns >= 100 && ns < 700 && ns%2 == 0)
+}
 
 // SlimOptions tune Slim.
 type SlimOptions struct {
@@ -43,6 +53,8 @@ type SlimOptions struct {
 	// BundleSize). An article is read by decompressing its whole stream,
 	// so smaller streams open faster.
 	Bundle int
+
+	db string // the wiki, for the namespaces kept
 }
 
 // BundleSize is how much text a slim dump keeps per compressed stream.
@@ -165,7 +177,7 @@ func NeedsSlim(f *Files) (bool, error) {
 					}
 				}
 				all++
-				if ns, _ := site.SplitTitle(title); !slimKeep[ns] {
+				if ns, _ := site.SplitTitle(title); !KeptBySlim(f.DB, ns) {
 					other++
 				}
 			}
@@ -207,6 +219,7 @@ func indexLine(line []byte) (off int64, id uint64, title string, ok bool) {
 // temporary files take the real names.
 func Slim(f *Files, dir string, opt SlimOptions, replace func() error) (SlimResult, error) {
 	var res SlimResult
+	opt.db = f.DB
 	if opt.Workers <= 0 {
 		opt.Workers = runtime.NumCPU() - 1
 		if opt.Workers < 1 {
@@ -529,6 +542,7 @@ type slimJob struct {
 	lines  [][]byte // the index lines of this stream: "id:title"
 	last   bool
 	bundle int
+	db     string
 }
 
 type slimOut struct {
@@ -664,7 +678,7 @@ func slimPair(p Pair, dw *pieceWriter, idxOut string, opt SlimOptions, res *Slim
 			default:
 			}
 			select {
-			case jobs <- slimJob{n: i, start: s.off, raw: raw, lines: s.lines, last: i == len(streams)-1, bundle: bundleSize}:
+			case jobs <- slimJob{n: i, start: s.off, raw: raw, lines: s.lines, last: i == len(streams)-1, bundle: bundleSize, db: opt.db}:
 			case <-stop:
 				return
 			case <-opt.Stop:
@@ -872,7 +886,7 @@ func slimStream(j slimJob) slimOut {
 		page := plain[start:end]
 		out.pages++
 		ns, id := pageNSAndID(page)
-		if slimKeep[ns] {
+		if KeptBySlim(j.db, ns) {
 			if text.Len() > 0 && text.Len()+len(page) > j.bundle {
 				closeBundle()
 			}

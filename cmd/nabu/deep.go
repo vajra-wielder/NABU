@@ -207,7 +207,7 @@ func cmdExport(args []string) error {
 				pages, err := rd.StreamPages(uint32(s))
 				r := result{s: s, err: err}
 				for _, p := range pages {
-					if p.NS != dump.NSMain || p.Redirect != "" {
+					if !dump.ContentNS(f.DB, p.NS) || p.Redirect != "" {
 						continue
 					}
 					rec := exportRecord{ID: p.ID, Edited: p.Timestamp, PageData: wikitext.Extract(p.Title, p.Text, site)}

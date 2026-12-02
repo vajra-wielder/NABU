@@ -63,7 +63,7 @@ func TestSlim(t *testing.T) {
 			}
 			for _, p := range pages {
 				got, _, err := r.Lookup(p.Title)
-				if !KeptBySlim(p.NS) {
+				if !KeptBySlim("testwiki", p.NS) {
 					if err == nil && got != nil && got.Title == p.Title {
 						t.Errorf("%s (ns %d) was kept", p.Title, p.NS)
 					}
@@ -146,7 +146,7 @@ func TestRealSlim(t *testing.T) {
 				t.Fatal(err)
 			}
 			for _, p := range pages {
-				if !KeptBySlim(p.NS) {
+				if !KeptBySlim("testwiki", p.NS) {
 					continue
 				}
 				got, _, err := slim.Lookup(p.Title)

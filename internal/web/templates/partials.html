@@ -73,7 +73,7 @@
     {{$def := .Default}}
     {{if gt (len .Books) 1}}<select name="book" aria-label="Wiki">{{range .Books}}{{if .Reader}}<option value="{{.ID}}"{{if eq .ID $def.ID}} selected{{end}}>{{wikiname .Files.DB}}</option>{{end}}{{end}}</select>
     {{else}}<input type="hidden" name="book" value="{{$def.ID}}">{{end}}
-    <input type="search" name="q" placeholder="Search Wikipedia" aria-label="Search" autocomplete="off" spellcheck="false" autofocus>
+    <input type="search" name="q" placeholder="Search" aria-label="Search" autocomplete="off" spellcheck="false" autofocus>
     <button type="submit">Search</button>
   </form>
 </div>

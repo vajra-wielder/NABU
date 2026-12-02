@@ -59,8 +59,29 @@ var funcs = template.FuncMap{
 	},
 }
 
-// wikiName names a wiki for people: "Русский · Russian Wikipedia".
+// wikiName names a wiki for people: "Русский · Russian Wikipedia",
+// "English Wiktionary".
 func wikiName(db string) string {
+	if p := dump.Project(db); p != "wikipedia" {
+		name := projectNames[p]
+		lang := dump.LangOf(db)
+		if lang == "simple" {
+			return "Simple English " + name
+		}
+		if l, ok := update.LanguageByWiki(lang + "wiki"); ok {
+			if l.Name == l.En {
+				return l.Name + " " + name
+			}
+			return l.Name + " · " + l.En + " " + name
+		}
+		if n, ok := langNames[lang]; ok {
+			if i := strings.Index(n, " ("); i > 0 && strings.HasSuffix(n, ")") {
+				n = n[i+2 : len(n)-1]
+			}
+			return n + " " + name
+		}
+		return db
+	}
 	if l, ok := update.LanguageByWiki(db); ok {
 		if l.Name == l.En {
 			return l.Name + " Wikipedia"
@@ -88,6 +109,9 @@ func wikiName(db string) string {
 	}
 	return db
 }
+
+var projectNames = map[string]string{"wiktionary": "Wiktionary", "wikivoyage": "Wikivoyage", "wikibooks": "Wikibooks",
+	"wikiquote": "Wikiquote", "wikisource": "Wikisource", "wikinews": "Wikinews", "wikiversity": "Wikiversity"}
 
 func (s *Server) render(w http.ResponseWriter, r *http.Request, name string, data map[string]interface{}) {
 	if data == nil {
@@ -245,19 +269,23 @@ func (s *Server) serveUpdates(w http.ResponseWriter, r *http.Request) {
 	if ferr != nil {
 		free = -1
 	}
-	var langs []langView
-	for _, l := range update.Languages {
-		v := langView{Language: l, Checked: s.Checker.Get(l.Wiki), Checking: s.Checker.Checking(l.Wiki), Installed: installed[l.Wiki]}
-		if v.Checked != nil && v.Checked.Release != nil {
-			v.Newer = v.Installed != "" && v.Checked.Release.Date > v.Installed
-			v.TooBig = free >= 0 && v.Checked.Release.Size() > free
+	views := func(ls []update.Language) []langView {
+		var out []langView
+		for _, l := range ls {
+			v := langView{Language: l, Checked: s.Checker.Get(l.Wiki), Checking: s.Checker.Checking(l.Wiki), Installed: installed[l.Wiki]}
+			if v.Checked != nil && v.Checked.Release != nil {
+				v.Newer = v.Installed != "" && v.Checked.Release.Date > v.Installed
+				v.TooBig = free >= 0 && v.Checked.Release.Size() > free
+			}
+			out = append(out, v)
 		}
-		langs = append(langs, v)
+		return out
 	}
-	// Installed wikis outside the list still get update checks.
+	langs, projects := views(update.Languages), views(update.Projects)
+	// Installed wikis outside the lists still get update checks.
 	var others []langView
 	for db, date := range installed {
-		if _, ok := update.LanguageByWiki(db); ok {
+		if _, ok := update.LanguageByWiki(db); ok || update.IsProject(db) {
 			continue
 		}
 		v := langView{Language: update.Language{Wiki: db, Name: db, En: db}, Checked: s.Checker.Get(db), Installed: date}
@@ -268,6 +296,7 @@ func (s *Server) serveUpdates(w http.ResponseWriter, r *http.Request) {
 	}
 	s.render(w, r, "updates.html", map[string]interface{}{
 		"Langs":    langs,
+		"Projects": projects,
 		"Others":   others,
 		"Offline":  s.Offline,
 		"Download": s.Downloads.Status(),

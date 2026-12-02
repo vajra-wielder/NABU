@@ -283,7 +283,7 @@ func Lang(db string, site *dump.Siteinfo) string {
 	if site != nil && site.Lang != "" && !strings.HasPrefix(db, "simple") {
 		return site.Lang
 	}
-	return strings.TrimSuffix(db, "wiki")
+	return dump.LangOf(db)
 }
 
 func scanStream(rd *dump.Reader, site *dump.Siteinfo, s uint32, rules Rules, lang string, titles *titleSets, admitted map[string]bool) streamResult {
@@ -304,7 +304,7 @@ func scanStream(rd *dump.Reader, site *dump.Siteinfo, s uint32, rules Rules, lan
 		}
 	}
 	for _, p := range pages {
-		if p.NS != dump.NSMain || p.Redirect != "" {
+		if !dump.ContentNS(rd.Files.DB, p.NS) || p.Redirect != "" {
 			continue
 		}
 		counts := map[string]int{}

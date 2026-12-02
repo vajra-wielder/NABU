@@ -535,7 +535,7 @@ func (ix *Index) TitleDoc(rd *dump.Reader, q string) []Doc {
 		return nil
 	}
 	e, _, err := rd.Index.Find(q)
-	if err != nil || e.NS != dump.NSMain {
+	if err != nil || !dump.ContentNS(rd.Files.DB, e.NS) {
 		return nil
 	}
 	if _, ok := ix.DocOf(e.Stream, e.ID); !ok {

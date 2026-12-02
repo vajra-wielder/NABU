@@ -127,7 +127,7 @@ func (s *Server) serveArticle(w http.ResponseWriter, r *http.Request, b *library
 		members = categoryMembers(b, name)
 	}
 	linksHere := ""
-	if ns, _ := site.SplitTitle(page.Title); ns == dump.NSMain && linksReady(b) != nil {
+	if ns, _ := site.SplitTitle(page.Title); dump.ContentNS(b.Files.DB, ns) && linksReady(b) != nil {
 		linksHere = "/" + b.ID + "/links/" + wikiPath(page.Title)
 	}
 	w.Header().Set("Server-Timing", "render;dur="+itoa(int64(time.Since(start)/time.Millisecond)))
@@ -206,7 +206,7 @@ func (s *Server) missing(w http.ResponseWriter, r *http.Request, b *library.Book
 	rd := b.Reader()
 	var results []dump.Entry
 	for words := strings.Fields(title); len(words) > 0 && len(results) == 0; words = words[:len(words)-1] {
-		results, _ = rd.Index.Prefix(strings.Join(words, " "), 8, articleNS)
+		results, _ = rd.Index.Prefix(strings.Join(words, " "), 8, articlesOf(b))
 	}
 	w.WriteHeader(http.StatusNotFound)
 	s.render(w, r, "missing.html", map[string]interface{}{
@@ -216,7 +216,12 @@ func (s *Server) missing(w http.ResponseWriter, r *http.Request, b *library.Book
 	})
 }
 
-func articleNS(ns int) bool { return ns == dump.NSMain }
+// articlesOf reports the namespaces of b's articles (the main one, and
+// the Cookbook, Thesaurus... of the other projects).
+func articlesOf(b *library.Book) func(int) bool {
+	db := b.Files.DB
+	return func(ns int) bool { return dump.ContentNS(db, ns) }
+}
 
 type linkView struct {
 	Title string
@@ -242,7 +247,7 @@ func (s *Server) serveSearch(w http.ResponseWriter, r *http.Request, b *library.
 		http.Redirect(w, r, "/"+b.ID+"/", http.StatusFound)
 		return
 	}
-	nsOK := articleNS
+	nsOK := articlesOf(b)
 	if i := strings.IndexByte(q, ':'); i > 0 {
 		if _, ok := rd.Site().NamespaceKey(q[:i]); ok {
 			nsOK = nil // searching "Category:..." etc. on purpose
@@ -276,7 +281,7 @@ func (s *Server) serveSearch(w http.ResponseWriter, r *http.Request, b *library.
 			if len([]rune(word)) < 3 {
 				continue
 			}
-			rs, _ := rd.Index.Prefix(word, 8, articleNS)
+			rs, _ := rd.Index.Prefix(word, 8, articlesOf(b))
 			for _, x := range rs {
 				if !seen[x.Title] {
 					seen[x.Title] = true
@@ -296,7 +301,7 @@ func (s *Server) serveSuggest(w http.ResponseWriter, r *http.Request) {
 	}
 	out := []sugg{}
 	if b := s.pickBook(r); b != nil && b.Reader() != nil {
-		res, _ := b.Reader().Index.Prefix(r.URL.Query().Get("q"), 10, articleNS)
+		res, _ := b.Reader().Index.Prefix(r.URL.Query().Get("q"), 10, articlesOf(b))
 		for _, e := range res {
 			out = append(out, sugg{Title: e.Title, URL: articleURL(b, e.Title)})
 		}

@@ -265,8 +265,12 @@ func newTitleSets(ix *dump.Index, rules Rules) *titleSets {
 	var grams [maxGram + 1][]uint64
 	var ws []string
 	var pages []uint64
+	db := ""
+	if ix.Meta.Site != nil {
+		db = ix.Meta.Site.DBName
+	}
 	ix.Each(func(e dump.Entry) bool {
-		if e.NS != dump.NSMain {
+		if !dump.ContentNS(db, e.NS) {
 			return true
 		}
 		pages = append(pages, wordHash(e.Title))

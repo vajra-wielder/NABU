@@ -176,8 +176,54 @@ func SiteinfoFromDump(r io.ReaderAt, firstOffset int64) (*Siteinfo, error) {
 	return ParseSiteinfo(bzip2.NewReader(bytes.NewReader(buf[:n])))
 }
 
+// projects are the endings of Wikimedia's database names, "wiki" last.
+var projects = []string{"wiktionary", "wikiquote", "wikibooks", "wikisource", "wikivoyage", "wikinews", "wikiversity", "wiki"}
+
+// Project is the Wikimedia project of a database name: "wiktionary" for
+// "enwiktionary", "wikipedia" for "enwiki" and anything else.
+func Project(db string) string {
+	for _, suf := range projects {
+		if strings.HasSuffix(db, suf) && suf != "wiki" {
+			return suf
+		}
+	}
+	return "wikipedia"
+}
+
+// LangOf is the language code of a database name: "en" for "enwiki" and
+// "enwiktionary", "simple" for "simplewiki", "zh-yue" for "zh_yuewiki".
+func LangOf(db string) string {
+	for _, suf := range projects {
+		if strings.HasSuffix(db, suf) {
+			return strings.ReplaceAll(strings.TrimSuffix(db, suf), "_", "-")
+		}
+	}
+	return db
+}
+
+// Tagline is what the wiki says it is under each page's title.
+func (si *Siteinfo) Tagline() string {
+	switch Project(si.DBName) {
+	case "wiktionary":
+		return "the free dictionary"
+	case "wikivoyage":
+		return "the free worldwide travel guide"
+	case "wikibooks":
+		return "open books for an open world"
+	case "wikiquote":
+		return "the free quote compendium"
+	case "wikisource":
+		return "the free library"
+	case "wikinews":
+		return "the free news source"
+	case "wikiversity":
+		return "set learning free"
+	}
+	return "the free encyclopedia"
+}
+
 func langFromDB(db string) string {
-	for _, suf := range []string{"wiktionary", "wikiquote", "wikibooks", "wikisource", "wikivoyage", "wikinews", "wikiversity", "wiki"} {
+	for _, suf := range projects {
 		if strings.HasSuffix(db, suf) {
 			l := strings.ReplaceAll(strings.TrimSuffix(db, suf), "_", "-")
 			if l == "be-x-old" {
@@ -194,7 +240,11 @@ func (si *Siteinfo) Host() string {
 	if u, err := url.Parse(si.Base); err == nil && u.Host != "" {
 		return u.Host
 	}
-	return si.Lang + ".wikipedia.org"
+	sub := si.Lang
+	if l := LangOf(si.DBName); l != "" && si.DBName != "" {
+		sub = l
+	}
+	return sub + "." + Project(si.DBName) + ".org"
 }
 
 // MainPage is the title of the wiki's front page.

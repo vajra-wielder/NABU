@@ -313,7 +313,7 @@ func PlainText(src string, site *dump.Siteinfo) string {
 	return html.UnescapeString(s)
 }
 
-var coordStartRe = regexp.MustCompile(`(?i)\{\{\s*(coord|coor|coordinates|coordenadas|координаты)\s*\|`)
+var coordStartRe = regexp.MustCompile(`(?i)\{\{\s*(coord|coor|coordinates|coordenadas|координаты|geo)\s*\|`)
 
 // PrimaryCoord finds a page's own location quickly, without a full
 // extraction: the {{coord}} with display=title, else the first one.
@@ -340,7 +340,9 @@ func PrimaryCoord(src string) (Coord, bool) {
 		if !ok {
 			continue
 		}
-		c := Coord{Lat: lat, Lon: lon, Primary: strings.Contains(display, "title")}
+		// {{geo}}: where a Wikivoyage guide is.
+		isGeo := strings.EqualFold(strings.TrimSpace(parts[0]), "geo")
+		c := Coord{Lat: lat, Lon: lon, Primary: strings.Contains(display, "title") || isGeo}
 		if c.Primary {
 			return c, true
 		}

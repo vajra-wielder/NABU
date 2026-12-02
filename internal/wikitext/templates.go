@@ -151,6 +151,9 @@ func (r *renderer) callTemplate(inner string, block bool) string {
 		}
 		c.pos = append(c.pos, strings.TrimSpace(p))
 	}
+	if h, ok := r.projectHandler(c.name); ok {
+		return h(r, c)
+	}
 	if h, ok := handlers[c.name]; ok {
 		return h(r, c)
 	}

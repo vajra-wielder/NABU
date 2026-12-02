@@ -174,6 +174,16 @@ var Languages = []Language{
 	{"id", "idwiki", "Bahasa Indonesia", "Indonesian", "Indonesia"},
 }
 
+// Projects are Wikimedia's other wikis NABU offers next to the
+// Wikipedias (Covers says what each is); any other dump works too, with
+// "nabu download frwiktionary" or copied into the library folder.
+var Projects = []Language{
+	{"en", "enwiktionary", "English Wiktionary", "English Wiktionary", "Dictionary: meanings, pronunciation, origins and translations of words from every language"},
+	{"simple", "simplewiktionary", "Simple English Wiktionary", "Simple English Wiktionary", "A small dictionary in simple English"},
+	{"en", "enwikivoyage", "English Wikivoyage", "English Wikivoyage", "Travel guide: getting there and around, staying safe, places to sleep and eat"},
+	{"en", "enwikibooks", "English Wikibooks", "English Wikibooks", "Textbooks and manuals: cooking, first aid, languages, sciences, crafts"},
+}
+
 // LanguageByWiki finds a language by dbname.
 func LanguageByWiki(wiki string) (Language, bool) {
 	for _, l := range Languages {
@@ -182,4 +192,14 @@ func LanguageByWiki(wiki string) (Language, bool) {
 		}
 	}
 	return Language{}, false
+}
+
+// IsProject reports a wiki of Projects.
+func IsProject(wiki string) bool {
+	for _, p := range Projects {
+		if p.Wiki == wiki {
+			return true
+		}
+	}
+	return false
 }

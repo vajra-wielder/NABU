@@ -257,7 +257,7 @@ func (s *Server) wikisToCheck() []string {
 			out = append(out, b.Files.DB)
 		}
 	}
-	for _, l := range update.Languages {
+	for _, l := range append(append([]update.Language{}, update.Languages...), update.Projects...) {
 		if !seen[l.Wiki] {
 			seen[l.Wiki] = true
 			out = append(out, l.Wiki)

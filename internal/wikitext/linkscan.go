@@ -38,10 +38,14 @@ func EachLink(text string, site *dump.Siteinfo, fn func(target string, cat bool)
 		cat := false
 		if c := strings.IndexByte(t, ':'); c > 0 && site != nil {
 			if ns, ok := site.NamespaceKey(t[:c]); ok {
-				if ns != dump.NSCategory || colon {
+				switch {
+				case ns == dump.NSCategory && !colon:
+					cat, t = true, t[c+1:]
+				case dump.ContentNS(site.DBName, ns):
+					// Cookbook:Bread, Thesaurus:water: articles too
+				default:
 					continue
 				}
-				cat, t = true, t[c+1:]
 			} else if _, iw := interwiki[strings.ToLower(t[:c])]; iw || langCodeRe.MatchString(strings.ToLower(t[:c])) {
 				continue
 			}

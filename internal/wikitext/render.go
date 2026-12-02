@@ -66,7 +66,7 @@ func Render(src string, ctx *Context) *Output {
 		html = strings.Replace(html, tocMarker, r.toc(), 1)
 	}
 	html = strings.Replace(html, tocMarker, "", -1)
-	r.out.HTML = balance(html)
+	r.out.HTML = dropEmptyItems(balance(html))
 	return r.out
 }
 
@@ -835,4 +835,17 @@ func doQuotes(line string) string {
 		out.WriteString("<b><i>" + buffer + "</i></b>")
 	}
 	return out.String()
+}
+
+// dropEmptyItems removes list items with nothing in them (a line whose
+// templates, a sound recording or a maintenance note, all came out empty),
+// then lists left with no items.
+func dropEmptyItems(html string) string {
+	if !strings.Contains(html, "<li></li>") {
+		return html
+	}
+	for _, e := range []string{"<li></li>", "<ul></ul>\n", "<ul></ul>", "<li></li>"} {
+		html = strings.ReplaceAll(html, e, "")
+	}
+	return html
 }

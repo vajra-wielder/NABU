@@ -212,7 +212,7 @@ func runPass(ctx context.Context, j *Job, rd *dump.Reader, st Stores, f *Fetcher
 				r.err = err
 				seen := map[string]bool{}
 				for _, p := range pages {
-					if p.NS != dump.NSMain || p.Redirect != "" || !inTier(len(p.Text), pass) {
+					if !dump.ContentNS(rd.Files.DB, p.NS) || p.Redirect != "" || !inTier(len(p.Text), pass) {
 						continue
 					}
 					for _, n := range PageNames(p.Title, p.Text, site, lead) {

@@ -180,6 +180,15 @@ and parchment, with a Night theme for the evening.
   makes the index 40% larger (45 MB instead of 32 MB) and its build about a tenth
   longer. An index built before this keeps working without them; the home page offers
   to build it again.
+- **Dictionary, travel guide and textbooks.** Besides the Wikipedias, *Get & update*
+  offers English Wiktionary (a dictionary of words from every language, 2 GB), Simple
+  English Wiktionary (8 MB), English Wikivoyage (a travel guide, 137 MB) and English
+  Wikibooks (textbooks and manuals, the Cookbook among them, 209 MB). They read,
+  search and print like a Wikipedia. Wiktionary entries show their definitions, labels,
+  pronunciation, etymology, examples, quotations, synonyms and translations, and
+  Wikivoyage's listings (places to see, eat and sleep) show with address, phone, hours
+  and price. Any other Wikimedia dump works too (`nabu download frwiktionary`), but the
+  templates of the other languages' Wiktionaries are shown more plainly.
 - **Places.** Articles with coordinates show a **Location** panel: an offline world
   map with the place marked and, with search inside articles built, the nearest
   articles by distance.

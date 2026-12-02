@@ -29,21 +29,7 @@
 <div class="scroll-x"><table class="table">
 <thead><tr><th>Wikipedia</th><th class="hide-sm">Covers</th><th>Newest dump</th><th>Size</th><th></th></tr></thead>
 <tbody>
-{{range .Langs}}<tr>
-  <td><strong dir="auto">{{.Name}}</strong>{{if ne .Name .En}}<br><span class="small muted">{{.En}}</span>{{end}}</td>
-  <td class="hide-sm small muted">{{.Covers}}</td>
-  <td class="num">{{if .Checked}}{{if .Checked.Release}}{{date .Checked.Release.Date}}{{else}}<span class="small" style="color:var(--bad)" title="{{.Checked.Err}}">unavailable</span>{{end}}<br><span class="small muted">checked {{since .Checked.At}}</span>{{else}}<span class="muted small">not checked</span>{{end}}</td>
-  <td class="num">{{if .Checked}}{{if .Checked.Release}}{{bytes .Checked.Release.Size}}{{end}}{{end}}</td>
-  <td>
-    {{if .Installed}}{{if .Newer}}<span class="badge new">newer than yours</span>{{else}}<span class="badge">on this drive ({{date .Installed}})</span>{{end}}<br>{{end}}
-    {{if $.Local}}{{if not $.Offline}}
-      {{if .Checked}}{{if .Checked.Release}}{{if or (not .Installed) .Newer}}
-        <button class="btn{{if .Newer}} primary{{end}}" data-action="download" data-wiki="{{.Wiki}}"{{if .TooBig}} disabled title="Not enough free space on this drive"{{end}}>Download</button>{{if .TooBig}}<br><small class="muted">too big for the free space</small>{{end}}
-      {{end}}{{end}}{{end}}
-      <button class="btn" data-action="check" data-wiki="{{.Wiki}}">Check</button>
-    {{end}}{{end}}
-  </td>
-</tr>{{end}}
+{{range .Langs}}{{template "dlrow" dict "L" . "P" $}}{{end}}
 {{range .Others}}<tr>
   <td><strong>{{.Wiki}}</strong></td><td class="hide-sm"></td>
   <td class="num">{{if .Checked}}{{if .Checked.Release}}{{date .Checked.Release.Date}}{{end}}{{end}}</td>
@@ -51,6 +37,13 @@
   <td>{{if .Newer}}<span class="badge new">newer than yours</span><br>{{if $.Local}}<button class="btn primary" data-action="download" data-wiki="{{.Wiki}}">Download</button>{{end}}{{else}}<span class="badge">on this drive ({{date .Installed}})</span>{{end}}
   {{if $.Local}}{{if not $.Offline}}<button class="btn" data-action="check" data-wiki="{{.Wiki}}">Check</button>{{end}}{{end}}</td>
 </tr>{{end}}
+</tbody></table></div>
+<h2>Dictionary, travel guide and textbooks</h2>
+<p class="muted prose">Wikimedia's other wikis read the same way, with search, links, categories and pictures. Others (Wiktionary in French, Wikivoyage in Spanish...) can be downloaded from the command line, e.g. <code>nabu download frwiktionary</code>; their own templates are shown more plainly than the English ones.</p>
+<div class="scroll-x"><table class="table">
+<thead><tr><th>Wiki</th><th class="hide-sm">What it is</th><th>Newest dump</th><th>Size</th><th></th></tr></thead>
+<tbody>
+{{range .Projects}}{{template "dlrow" dict "L" . "P" $}}{{end}}
 </tbody></table></div>
 <p class="small muted">Sizes are for the compressed dump, which is all NABU needs (plus about 2% for its search index). Files over 4 GB are saved in 4 GB pieces, so FAT32 drives work too.</p>
 
@@ -64,3 +57,18 @@
 <label class="switch">Pictures may take up to <input type="number" min="0" step="5" style="width:5em" data-setting="picture_limit_gb" value="{{.Settings.PictureLimitGB}}"> GB of the drive (0: no limit). Keeping pictures stops there; longer articles get theirs first.</label>
 {{else}}<p class="muted">Settings can be changed on the computer running NABU.</p>{{end}}
 {{template "foot" .}}{{end}}
+{{define "dlrow"}}{{$ := .P}}{{with .L}}<tr>
+  <td><strong dir="auto">{{.Name}}</strong>{{if ne .Name .En}}<br><span class="small muted">{{.En}}</span>{{end}}</td>
+  <td class="hide-sm small muted">{{.Covers}}</td>
+  <td class="num">{{if .Checked}}{{if .Checked.Release}}{{date .Checked.Release.Date}}{{else}}<span class="small" style="color:var(--bad)" title="{{.Checked.Err}}">unavailable</span>{{end}}<br><span class="small muted">checked {{since .Checked.At}}</span>{{else}}<span class="muted small">not checked</span>{{end}}</td>
+  <td class="num">{{if .Checked}}{{if .Checked.Release}}{{bytes .Checked.Release.Size}}{{end}}{{end}}</td>
+  <td>
+    {{if .Installed}}{{if .Newer}}<span class="badge new">newer than yours</span>{{else}}<span class="badge">on this drive ({{date .Installed}})</span>{{end}}<br>{{end}}
+    {{if $.Local}}{{if not $.Offline}}
+      {{if .Checked}}{{if .Checked.Release}}{{if or (not .Installed) .Newer}}
+        <button class="btn{{if .Newer}} primary{{end}}" data-action="download" data-wiki="{{.Wiki}}"{{if .TooBig}} disabled title="Not enough free space on this drive"{{end}}>Download</button>{{if .TooBig}}<br><small class="muted">too big for the free space</small>{{end}}
+      {{end}}{{end}}{{end}}
+      <button class="btn" data-action="check" data-wiki="{{.Wiki}}">Check</button>
+    {{end}}{{end}}
+  </td>
+</tr>{{end}}{{end}}

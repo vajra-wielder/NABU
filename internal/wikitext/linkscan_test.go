@@ -23,3 +23,10 @@ func TestEachLink(t *testing.T) {
 		t.Fatalf("got  %q\nwant %q", got, want)
 	}
 }
+
+func TestGeo(t *testing.T) {
+	c, ok := PrimaryCoord("{{pagebanner}}\n{{geo|27.7172|85.3240|zoom=13}}\nKathmandu is...")
+	if !ok || c.Lat < 27.7 || c.Lat > 27.72 || c.Lon < 85.3 || c.Lon > 85.33 || !c.Primary {
+		t.Fatalf("geo: %+v %v", c, ok)
+	}
+}

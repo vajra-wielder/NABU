@@ -172,7 +172,7 @@ func Build(f *Files, out, tmpDir string, memBudget int, progress Progress) (err 
 				lastOff = off
 			}
 			ns, _ := site.SplitTitle(title)
-			if ns == NSMain {
+			if ContentNS(site.DBName, ns) {
 				articles++
 			}
 			if err := b.add(record{fold: Fold(title), title: title, stream: uint32(len(b.streams) - 1), id: id, ns: int32(ns)}); err != nil {

@@ -30,7 +30,7 @@
       <h1 class="firstHeading" dir="auto">{{.Title}}</h1>
       <div class="tagline" dir="ltr">
         {{if .ShortDesc}}<span class="shortdesc" dir="auto">{{.ShortDesc}}</span>{{end}}
-        <span>From {{.Site.Sitename}}, the free encyclopedia</span>
+        <span>From {{.Site.Sitename}}, {{.Site.Tagline}}</span>
         {{with .Map}}<a href="#location" class="loc-link">⌖ {{.Label}}</a>{{end}}
         {{if .From}}<span class="redirect-note">(Redirected from <a href="/{{.Book.ID}}/wiki/{{.From}}?redirect=no">{{.From}}</a>)</span>{{end}}
         <span class="head-tools">
