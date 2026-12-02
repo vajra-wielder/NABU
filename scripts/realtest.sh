@@ -143,18 +143,23 @@ serve)
 	timed_set odd wiki "C++" "AC/DC" "Ω" "%" "Æon Flux" "São Paulo" "Tōkyō" "UK" "USA" "Main Page" \
 		"Lord of the Rings" "Schrödinger's cat" "Sign (mathematics)" "Brazil national football team"
 
-	# random crawl: follow /random, record failures, timings and slow pages
-	: > "$OUT/t_crawl"; : > "$OUT/slow.log"; cf=0
-	for i in $(seq "$CRAWL"); do
-		r=$(curl -s -L -o "$OUT/last.html" -w '%{http_code} %{time_total} %{size_download} %{url_effective}' --max-time 60 "$BASE/random")
-		read -r code t size url <<< "$r"
+	# random crawl: follow /random, record failures, timings and slow pages.
+	# One curl fetches them all over one connection, and bash reads its
+	# lines: starting programs for each article (curl, grep, awk) took
+	# longer on Windows than NABU took to answer. A page that makes NABU
+	# fail comes back without code 200, and the server log is read below.
+	: > "$OUT/t_crawl"; : > "$OUT/slow.log"; cf=0; i=0
+	for ((n = 1; n <= CRAWL; n++)); do printf 'url = "%s/random?n=%d"\noutput = "last.html"\n' "$BASE" "$n"; done > "$OUT/crawl.curl"
+	while read -r code t size url; do
+		i=$((i+1))
 		echo "$t" >> "$OUT/t_crawl"
-		if [ "$code" != 200 ] || [ "${size:-0}" -lt 500 ] || grep -q 'goroutine [0-9]* \[\|runtime error: ' "$OUT/last.html"; then
+		if [ "$code" != 200 ] || [ "${size:-0}" -lt 500 ]; then
 			cf=$((cf+1)); echo "crawl FAIL $code $size $url" >> "$OUT/failures.log"
 		fi
-		awk -v t="$t" 'BEGIN{exit !(t>2)}' && echo "slow $t $url" >> "$OUT/slow.log"
+		[ "${t%%.*}" -ge 2 ] 2>/dev/null && echo "slow $t $url" >> "$OUT/slow.log"
 		[ $((i % 50)) -eq 0 ] || [ "$i" = "$CRAWL" ] && printf '\r  crawl: %d / %d articles, %d failed ' "$i" "$CRAWL" "$cf"
-	done
+	done < <(cd "$OUT" && curl -s -L --max-time 60 -K crawl.curl -w '%{http_code} %{time_total} %{size_download} %{url_effective}\n')
+	rm -f "$OUT/crawl.curl"
 	echo
 	read -r med max <<< "$(stats "$OUT/t_crawl")"
 	say "[crawl] $CRAWL random articles, $cf failed, median ${med}s, max ${max}s, $(wc -l < "$OUT/slow.log" 2>/dev/null || echo 0) over 2 s"

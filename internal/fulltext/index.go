@@ -29,7 +29,7 @@ type Index struct {
 	docsOff  int64
 	docOffs  []uint64
 	docsEnd  int64
-	geo      []geoRec // places (read when first asked for)
+	geo      *placeGrid // places (read when first asked for)
 	geoOnce  sync.Once
 	geoOff   int64
 	geoEnd   int64
@@ -165,7 +165,7 @@ func (ix *Index) load() error {
 }
 
 // places reads the articles' locations, once.
-func (ix *Index) places() []geoRec {
+func (ix *Index) places() *placeGrid {
 	ix.geoOnce.Do(func() {
 		r := bufio.NewReader(io.NewSectionReader(ix.f, ix.geoOff, ix.geoEnd-ix.geoOff))
 		n, err := binary.ReadUvarint(r)
@@ -181,8 +181,11 @@ func (ix *Index) places() []geoRec {
 			geo = append(geo, geoRec{binary.LittleEndian.Uint32(g[0:]),
 				math.Float32frombits(binary.LittleEndian.Uint32(g[4:])), math.Float32frombits(binary.LittleEndian.Uint32(g[8:]))})
 		}
-		ix.geo = geo
+		ix.geo = newPlaceGrid(geo)
 	})
+	if ix.geo == nil {
+		return newPlaceGrid(nil)
+	}
 	return ix.geo
 }
 
@@ -420,25 +423,10 @@ type Place struct {
 
 // Nearby lists the articles closest to a point, nearest first.
 func (ix *Index) Nearby(lat, lon float64, limit int, skipTitle string) ([]Place, error) {
-	type cand struct {
-		i  int
-		km float64
-	}
-	var best []cand
-	geo := ix.places()
-	for i, g := range geo {
-		km := haversine(lat, lon, float64(g.lat), float64(g.lon))
-		if len(best) < limit+1 || km < best[len(best)-1].km {
-			best = append(best, cand{i, km})
-			sort.Slice(best, func(a, b int) bool { return best[a].km < best[b].km })
-			if len(best) > limit+1 {
-				best = best[:limit+1]
-			}
-		}
-	}
+	best := ix.places().nearest(lat, lon, limit+1)
 	var out []Place
 	for _, c := range best {
-		g := geo[c.i]
+		g := c.rec
 		d, err := ix.Doc(g.doc)
 		if err != nil {
 			return nil, err
