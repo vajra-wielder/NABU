@@ -516,6 +516,14 @@ NABU needs about 1 GB of RAM: opening an article took 23 ms median on one core, 
 preparing a 6-million-title index peaked at 264 MB. The full analysis, measurements,
 gaps and release checklist are in [docs/COMPATIBILITY.md](docs/COMPATIBILITY.md).
 
+**Raspberry Pi.** `linux-arm` runs on every Raspberry Pi from the first and the Zero
+(ARMv6) on, `linux-arm64` on a Pi 3, 4 or 5 with a 64-bit system; the launcher picks it.
+Every test of NABU passes on both, run in an ARM emulator, and search inside articles
+built there is the same as on a PC. On a computer with under 2 GB of memory the build
+keeps fewer word lists in memory: Simple English then peaks at about 520 MB instead of
+900 MB, as fast. Building search inside articles for English needs more than a 1 GB Pi
+has; build it on another computer (it travels with the drive) and read on the Pi.
+
 ## Command line
 
 ```text

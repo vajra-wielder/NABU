@@ -44,8 +44,28 @@ jobs:
             GOOS=${t%/*} GOARCH=${t#*/} go vet ./... && GOOS=${t%/*} GOARCH=${t#*/} go build -o /dev/null ./cmd/nabu || exit 1
           done
 
+  raspberry-pi:
+    # Every test, as the Raspberry Pi programs run them (ARMv6 32-bit, and
+    # arm64), in an emulator.
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: "1.24.7"
+          cache: false
+      - name: Install the ARM emulator
+        run: sudo apt-get update && sudo apt-get install -y qemu-user-static
+      - name: Tests on ARMv6 and arm64
+        env:
+          GOTOOLCHAIN: local
+          CGO_ENABLED: "0"
+        run: |
+          GOARCH=arm GOARM=6 go test -exec qemu-arm-static ./...
+          GOARCH=arm64 go test -exec qemu-aarch64-static ./...
+
   pen-drive:
-    needs: [test, build-everywhere]
+    needs: [test, build-everywhere, raspberry-pi]
     runs-on: ubuntu-latest
     permissions:
       contents: write

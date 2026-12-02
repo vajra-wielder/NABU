@@ -19,6 +19,7 @@ import (
 	"time"
 
 	"github.com/vajra-wielder/nabu/internal/dump"
+	"github.com/vajra-wielder/nabu/internal/sysutil"
 	"github.com/vajra-wielder/nabu/internal/wikitext"
 )
 
@@ -151,6 +152,11 @@ func Build(rd *dump.Reader, out, tmpDir string, opt Options) error {
 	}
 	if opt.MemBudget <= 0 {
 		opt.MemBudget = 128 << 20
+		// A small computer (a Raspberry Pi with 1 GB): fewer word lists
+		// held before they are written out, slower but within its memory.
+		if m := sysutil.TotalMemory(); m > 0 && m < 2<<30 {
+			opt.MemBudget = 32 << 20
+		}
 	}
 	// The postings held before a spill take about twice their budget in
 	// Go's memory (maps, slices growing), and the workers' articles more:
