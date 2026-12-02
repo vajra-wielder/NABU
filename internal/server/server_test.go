@@ -276,6 +276,12 @@ func TestSearchInsideArticlesAndPlaces(t *testing.T) {
 	if _, b := get(s, "/testwiki/search?list=1&q=scribes"); !strings.Contains(b, "Build search inside articles") {
 		t.Fatal("no offer to build full-text search")
 	}
+	if _, b := get(s, "/testwiki/links/Nabu"); !strings.Contains(b, "This needs “search inside articles”") {
+		t.Fatalf("What links here before the build:\n%.2000s", b)
+	}
+	if _, b := get(s, "/testwiki/wiki/Babylon"); strings.Contains(b, "What links here") {
+		t.Fatal("What links here offered without the index")
+	}
 	req := httptest.NewRequest("POST", "/nabu/api/fulltext", strings.NewReader(`{"book":"testwiki"}`))
 	req.Host, req.RemoteAddr = "localhost:8080", "127.0.0.1:1"
 	req.Header.Set("X-Nabu", "1")
@@ -304,6 +310,30 @@ func TestSearchInsideArticlesAndPlaces(t *testing.T) {
 		if !strings.Contains(body, want) {
 			t.Errorf("article lacks %q", want)
 		}
+	}
+	// What links here, and the articles of a category.
+	for _, want := range []string{`href="/testwiki/links/Babylon"`, `<a href="/testwiki/wiki/Category:Ancient_cities">Ancient cities</a>`} {
+		if !strings.Contains(body, want) {
+			t.Errorf("article lacks %q", want)
+		}
+	}
+	_, body = get(s, "/testwiki/links/Nabu")
+	if !strings.Contains(body, "1 article.") || !strings.Contains(body, `<a href="/testwiki/wiki/Babylon">Babylon</a>`) {
+		t.Errorf("What links here to Nabu:\n%.3000s", body)
+	}
+	_, body = get(s, "/testwiki/wiki/Category:Ancient_cities")
+	if !strings.Contains(body, "Cities of antiquity") || !strings.Contains(body, "Articles in this category") || !strings.Contains(body, `<a href="/testwiki/wiki/Babylon">Babylon</a>`) {
+		t.Errorf("category page:\n%.3000s", body)
+	}
+	_, body = get(s, "/testwiki/members/Ancient_cities")
+	if !strings.Contains(body, "1 article.") || !strings.Contains(body, `href="/testwiki/wiki/Babylon"`) {
+		t.Errorf("category list:\n%.3000s", body)
+	}
+	if r, _ := get(s, "/testwiki/wiki/Category:No_such_thing"); r.StatusCode != 404 {
+		t.Errorf("empty category: %d", r.StatusCode)
+	}
+	if _, body = get(s, "/testwiki/links/Stylus"); !strings.Contains(body, "No article links here") {
+		t.Errorf("links to nothing:\n%.2000s", body)
 	}
 	// Structured data, as NABU v0.1's database held it.
 	r, body := get(s, "/nabu/api/page?book=testwiki&title=Babylonia")

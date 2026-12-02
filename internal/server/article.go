@@ -57,6 +57,11 @@ func (s *Server) serveArticle(w http.ResponseWriter, r *http.Request, b *library
 	}
 	e, exact, err := rd.Index.Find(title)
 	if errors.Is(err, dump.ErrNotFound) {
+		// A category without a page of its own still has its articles.
+		if ns, name := site.SplitTitle(title); ns == dump.NSCategory && !source && categoryMembers(b, name) != nil {
+			http.Redirect(w, r, "/"+b.ID+"/members/"+wikiPath(name), http.StatusFound)
+			return
+		}
 		s.missing(w, r, b, title)
 		return
 	}
@@ -112,6 +117,19 @@ func (s *Server) serveArticle(w http.ResponseWriter, r *http.Request, b *library
 	if out.DisplayTitle != "" && strings.EqualFold(out.DisplayTitle, page.Title) {
 		display = out.DisplayTitle
 	}
+	catNS := site.NamespaceName(dump.NSCategory)
+	cats := make([]linkView, 0, len(out.Categories))
+	for _, c := range out.Categories {
+		cats = append(cats, linkView{Title: c, URL: articleURL(b, catNS+":"+c)})
+	}
+	var members map[string]interface{}
+	if ns, name := site.SplitTitle(page.Title); ns == dump.NSCategory {
+		members = categoryMembers(b, name)
+	}
+	linksHere := ""
+	if ns, _ := site.SplitTitle(page.Title); ns == dump.NSMain && linksReady(b) != nil {
+		linksHere = "/" + b.ID + "/links/" + wikiPath(page.Title)
+	}
 	w.Header().Set("Server-Timing", "render;dur="+itoa(int64(time.Since(start)/time.Millisecond)))
 	s.render(w, r, "article.html", map[string]interface{}{
 		"Book":       b,
@@ -121,7 +139,9 @@ func (s *Server) serveArticle(w http.ResponseWriter, r *http.Request, b *library
 		"Page":       page,
 		"Body":       template.HTML(out.HTML),
 		"ShortDesc":  out.ShortDesc,
-		"Categories": out.Categories,
+		"Categories": cats,
+		"Members":    members,
+		"LinksHere":  linksHere,
 		"From":       r.URL.Query().Get("from"),
 		"Online":     "https://" + site.Host() + "/wiki/" + wikiPath(page.Title),
 		"Source":     "/" + b.ID + "/source/" + wikiPath(page.Title),

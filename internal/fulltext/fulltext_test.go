@@ -510,3 +510,56 @@ func TestAdmit(t *testing.T) {
 		t.Fatal("pair and gram keys differ")
 	}
 }
+
+func TestLinksAndCategories(t *testing.T) {
+	rd := openDump(t, "../../testdata", "testwiki")
+	out := filepath.Join(t.TempDir(), "t.nfts")
+	if err := Build(rd, out, t.TempDir(), Options{Workers: 2, MemBudget: 4000}); err != nil {
+		t.Fatal(err)
+	}
+	ix, err := Open(out, rd.Files)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer ix.Close()
+	if !ix.HasLinks() || ix.Meta.Links == 0 || ix.Meta.InCategories == 0 {
+		t.Fatalf("meta: %+v", ix.Meta)
+	}
+	docs, n, err := ix.LinksTo("Nabu", 0, 10)
+	if err != nil || n != 1 || docs[0].Title != "Babylon" {
+		t.Fatalf("links to Nabu: %v %d %v", docs, n, err)
+	}
+	docs, n, err = ix.Members("Ancient cities", 0, 10)
+	if err != nil || n != 1 || docs[0].Title != "Babylon" {
+		t.Fatalf("members: %v %d %v", docs, n, err)
+	}
+	// A page at a time, in order of titles; longer lists in the dump's order.
+	all, n, _ := ix.LinksTo("Babylon", 0, 0)
+	if n < 2 || len(all) != n {
+		t.Fatalf("links to Babylon: %d of %d", len(all), n)
+	}
+	for i := 1; i < len(all); i++ {
+		if all[i-1].Title > all[i].Title {
+			t.Fatalf("not in order: %q %q", all[i-1].Title, all[i].Title)
+		}
+	}
+	if page, _, _ := ix.LinksTo("Babylon", 1, 1); len(page) != 1 || page[0] != all[1] {
+		t.Fatalf("page: %v", page)
+	}
+	sortedUpTo = 1
+	defer func() { sortedUpTo = 5000 }()
+	if page, m, _ := ix.LinksTo("Babylon", 1, 5); m != n || len(page) != n-1 {
+		t.Fatalf("long list: %v %d", page, m)
+	}
+	// Links to what is not an article are not kept.
+	if _, n, _ := ix.LinksTo("Stylus", 0, 0); n != 0 {
+		t.Fatalf("links to Stylus, not an article: %d", n)
+	}
+	if docs, n, _ := ix.LinksTo("No such article", 0, 10); n != 0 || len(docs) != 0 {
+		t.Fatal("links to nothing")
+	}
+	// Links are not words: no search finds them.
+	if res, _ := ix.Search(linkMark+"Stylus", 0, 10); len(res.Terms) != 1 || res.Terms[0] != "stylus" {
+		t.Fatalf("a link searched as a word: %q", res.Terms)
+	}
+}

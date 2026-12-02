@@ -36,6 +36,8 @@ const (
 	articleShare  = 0.002  // the same, for a word that is itself the title of an article
 	pairShare     = 0.018  // for a pair, one word must be in titles at least this often
 	phraseMark    = "\xff" // phrase terms start with it: after every word, in byte order
+	linkMark      = "\xfd" // terms of the articles linking to a title: linkMark + the title
+	catMark       = "\xfe" // terms of the articles in a category: catMark + its name
 	minPhraseDocs = 5
 )
 
@@ -247,6 +249,8 @@ func (s phraseSet) has(a, b string) bool { return s.hasHash(phraseHash(a, b)) }
 type titleSets struct {
 	words phraseSet
 	grams [maxGram + 1]phraseSet
+	pages phraseSet // every title (articles and redirects): links to others are dropped at once
+	known bool      // pages was read (not in tests without a title index)
 }
 
 const maxGram = 4
@@ -260,10 +264,12 @@ func newTitleSets(ix *dump.Index, rules Rules) *titleSets {
 	var words []uint64
 	var grams [maxGram + 1][]uint64
 	var ws []string
+	var pages []uint64
 	ix.Each(func(e dump.Entry) bool {
 		if e.NS != dump.NSMain {
 			return true
 		}
+		pages = append(pages, wordHash(e.Title))
 		ws = ws[:0]
 		TokenizeCase(e.Title, func(w string, c Case) {
 			if rules.Keep(w, c) && !junk(w) {
@@ -279,6 +285,7 @@ func newTitleSets(ix *dump.Index, rules Rules) *titleSets {
 		return true
 	})
 	ts.words = newPhraseSet(words)
+	ts.pages, ts.known = newPhraseSet(pages), true
 	for n := 2; n <= maxGram; n++ {
 		ts.grams[n] = newPhraseSet(grams[n])
 	}

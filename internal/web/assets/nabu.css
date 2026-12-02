@@ -132,3 +132,7 @@ mark { background: var(--clay-soft); color: var(--ink); padding: 0 2px; border-r
 .shareqr { margin: 0; text-align: center; }
 .shareqr svg { display: block; width: 220px; height: 220px; max-width: 100%; border-radius: 6px; }
 .shareqr figcaption { margin-top: 6px; font-size: .95em; word-break: break-all; }
+
+.listpage { max-width: 960px; margin: 28px auto 0; }
+.listpage .linklist { columns: 3 14em; column-gap: 2em; }
+.listpage .linklist li { break-inside: avoid; }

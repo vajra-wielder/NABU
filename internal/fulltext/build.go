@@ -53,8 +53,8 @@ const (
 // WordRules counts the changes to which words are indexed (vocab.go): an
 // index built with older rules works, and is built again when asked.
 // 1: general words, pairs; 2: titles make the vocabulary, titles of 2-4
-// words.
-const WordRules = 2
+// words; 3: every article's links and categories kept.
+const WordRules = 3
 
 // buildVersion is the format Build writes: FormatVersion, or 2 in tests
 // that check older indexes still work.
@@ -86,7 +86,20 @@ type Meta struct {
 	// writing: the rest), and Runs: how many runs were merged.
 	Phases map[string]float64 `json:"phases,omitempty"`
 	Runs   int                `json:"runs,omitempty"`
+	// HasLinks: built with every article's links and categories (Links:
+	// how many links, InCategories: how many places in categories).
+	HasLinks     bool  `json:"has_links,omitempty"`
+	Links        int64 `json:"links,omitempty"`
+	InCategories int64 `json:"in_categories,omitempty"`
 }
+
+// Older reports an index built by an older NABU: it works, and built
+// again it takes less room, finds better or does more.
+func (m Meta) Older() bool { return m.Version < FormatVersion || m.Rules < WordRules }
+
+// isMarked reports a term that is not a word: a title of several words,
+// a link or a category.
+func isMarked(t string) bool { return t != "" && t[0] >= linkMark[0] }
 
 // Progress reports streams processed out of the total.
 type Progress func(done, total int64)
@@ -250,7 +263,7 @@ func Build(rd *dump.Reader, out, tmpDir string, opt Options) error {
 	}
 	b.phases["reading"] = time.Since(readStart).Seconds()
 	b.lang = lang
-	meta := &Meta{Rules: WordRules, Version: buildVersion, Lang: lang, Stopwords: Stopwords(lang), Capital: CapitalNames(lang), Docs: int(b.ndocs), Geo: len(b.geo), Sources: dump.SourcesOf(rd.Files), Built: time.Now().UTC()}
+	meta := &Meta{Rules: WordRules, Version: buildVersion, Lang: lang, Stopwords: Stopwords(lang), Capital: CapitalNames(lang), Docs: int(b.ndocs), Geo: len(b.geo), Sources: dump.SourcesOf(rd.Files), Built: time.Now().UTC(), HasLinks: true}
 	tmpOut := out + ".tmp"
 	if err := b.write(tmpOut, docsTmp, meta, start); err != nil {
 		os.Remove(tmpOut)
@@ -341,6 +354,15 @@ func scanStream(rd *dump.Reader, site *dump.Siteinfo, s uint32, rules Rules, lan
 		}
 		TokenizeBreaks(p.Title, add(3)) // title words weigh more
 		TokenizeBreaks(wikitext.PlainText(withoutBoilerplate(p.Text, lang), site), add(1))
+		// Its links and categories, for "What links here" and the
+		// members of a category: once each, as terms no word can be.
+		wikitext.EachLink(p.Text, site, func(t string, cat bool) {
+			if cat {
+				counts[catMark+t] = 1
+			} else if t != p.Title && (!titles.known || titles.pages.hasHash(wordHash(t))) {
+				counts[linkMark+t] = 1
+			}
+		})
 		d := docOut{stream: s, pageID: p.ID, title: p.Title, terms: make([]termTF, 0, len(counts))}
 		var tw []string
 		Tokenize(p.Title, func(w string) { tw = append(tw, w) })
@@ -348,7 +370,7 @@ func scanStream(rd *dump.Reader, site *dump.Siteinfo, s uint32, rules Rules, lan
 			d.oneWord = tw[0]
 		}
 		for t, c := range counts {
-			if !strings.HasPrefix(t, phraseMark) {
+			if !isMarked(t) {
 				d.length += uint32(c)
 			}
 			if c > 127 {
@@ -393,6 +415,10 @@ type ftsBuilder struct {
 	phases   map[string]float64
 
 	oneWord map[string]bool // one-word titles of articles that are not disambiguation pages
+
+	// articles: the hash of every article's title (wordHash): links to
+	// anything else (an article not written, a redirect) are not kept.
+	articles []uint64
 }
 
 func (b *ftsBuilder) addStream(docs []docOut) error {
@@ -411,6 +437,7 @@ func (b *ftsBuilder) addStream(docs []docOut) error {
 		b.lastStream, b.lastID = d.stream, d.pageID
 		b.docs.Write(tmp[:n])
 		b.docPos += uint64(n)
+		b.articles = append(b.articles, wordHash(d.title))
 		n = binary.PutUvarint(tmp[:], uint64(len(d.title)))
 		b.docs.Write(tmp[:n])
 		b.docs.WriteString(d.title)
@@ -611,6 +638,12 @@ func (b *ftsBuilder) write(path string, docsTmp *os.File, meta *Meta, start time
 	words := newVocab(b.lang, b.oneWord) // the common words, for the pairs
 	var docs []posting
 	var list []byte
+	sort.Slice(b.articles, func(i, j int) bool { return b.articles[i] < b.articles[j] })
+	isArticle := func(title string) bool {
+		h := wordHash(title)
+		i := sort.Search(len(b.articles), func(i int) bool { return b.articles[i] >= h })
+		return i < len(b.articles) && b.articles[i] == h
+	}
 	for h.Len() > 0 {
 		term := h[0].term
 		docs = docs[:0]
@@ -644,18 +677,25 @@ func (b *ftsBuilder) write(path string, docsTmp *os.File, meta *Meta, start time
 				docs[i].tf &^= inTitle
 			}
 		}
-		if rareNoise(term, b.lang, df) {
+		switch {
+		case strings.HasPrefix(term, linkMark):
+			if !isArticle(term[len(linkMark):]) {
+				continue
+			}
+			meta.Links += int64(df)
+		case strings.HasPrefix(term, catMark):
+			meta.InCategories += int64(df)
+		case rareNoise(term, b.lang, df):
 			meta.Noise++
 			continue
-		}
-		if strings.HasPrefix(term, phraseMark) {
+		case strings.HasPrefix(term, phraseMark):
 			// A title of several common words, narrowing them down.
 			ws := strings.Split(term[len(phraseMark):], " ")
 			if len(ws) < 2 || !words.gram(ws, df) {
 				continue
 			}
 			meta.Phrases++
-		} else {
+		default:
 			if meta.Docs >= 1000 && df > common {
 				meta.Common = append(meta.Common, term)
 				continue
@@ -678,7 +718,9 @@ func (b *ftsBuilder) write(path string, docsTmp *os.File, meta *Meta, start time
 			list = appendList(list[:0], docs)
 			write(list)
 		}
-		meta.Postings += int64(len(docs))
+		if !strings.HasPrefix(term, linkMark) && !strings.HasPrefix(term, catMark) {
+			meta.Postings += int64(len(docs))
+		}
 		dict = append(dict, dictEntry{term, uint32(len(docs)), uint64(off), uint64(pos - off)})
 	}
 	meta.Terms = len(dict)

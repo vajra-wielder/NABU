@@ -1,0 +1,17 @@
+{{define "list.html"}}{{template "head" .}}
+<div class="listpage" dir="auto">
+  {{if .Members}}<h2>{{.Subject.Title}}</h2>
+  <p class="muted">The articles in this category. <a href="{{.Subject.URL}}">The category's page</a></p>
+  {{else}}<h2>What links here: <a href="{{.Subject.URL}}">{{.Subject.Title}}</a></h2>
+  <p class="muted">The articles with a link to it, written into them (links made by templates and links through another name of it are not counted).</p>{{end}}
+  {{if .NotReady}}
+  <p>This needs “search inside articles” for {{wikiname .Book.Files.DB}}, built by this version of NABU: the build keeps every article's links and categories. Build or rebuild it from <a href="/nabu/updates">Updates</a>.</p>
+  {{else if not .Total}}
+  <p>{{if .Members}}No article is in this category.{{else}}No article links here.{{end}}</p>
+  {{else}}
+  <p>{{.Total}} article{{if ne .Total 1}}s{{end}}{{if or .Prev .Next}}; {{.From}} to {{.To}} shown{{end}}.</p>
+  <ul class="results linklist">{{range .Items}}<li><a href="{{.URL}}">{{.Title}}</a></li>{{end}}</ul>
+  <p>{{if .Prev}}<a class="btn" href="{{.Prev}}">‹ Previous</a>{{end}} {{if .Next}}<a class="btn" href="{{.Next}}">Next ›</a>{{end}}</p>
+  {{end}}
+</div>
+{{template "foot" .}}{{end}}

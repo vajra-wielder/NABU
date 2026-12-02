@@ -97,13 +97,14 @@ func prepareFullText(d *drive.Layout, f *dump.Files, rebuild bool) error {
 	out := d.FullText(f.Key())
 	os.MkdirAll(d.Search, 0o755)
 	if ix, err := fulltext.Open(out, f); err == nil {
-		old := ix.Meta.Version < fulltext.FormatVersion || ix.Meta.Rules < fulltext.WordRules
+		old := ix.Meta.Older()
 		fmt.Printf("%s: search inside articles ready (%d articles)\n", f.Key(), ix.Meta.Docs)
 		ix.Close()
 		if !rebuild {
 			if old {
 				fmt.Printf("  It was built by an older NABU. It works as it is; built again (nabu prepare --full-text --rebuild)\n" +
-					"  it takes less room and finds better. The one there is kept until the new one is ready.\n")
+					"  it finds better and shows what links to each article and the articles of each category.\n" +
+					"  The one there is kept until the new one is ready.\n")
 			}
 			return nil
 		}

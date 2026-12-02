@@ -147,6 +147,10 @@ func (s *Server) serveBook(w http.ResponseWriter, r *http.Request, b *library.Bo
 		s.serveArticle(w, r, b, rest[len("/wiki/"):], false)
 	case strings.HasPrefix(rest, "/source/"):
 		s.serveArticle(w, r, b, rest[len("/source/"):], true)
+	case strings.HasPrefix(rest, "/links/"):
+		s.serveList(w, r, b, rest[len("/links/"):], false)
+	case strings.HasPrefix(rest, "/members/"):
+		s.serveList(w, r, b, rest[len("/members/"):], true)
 	case rest == "/search":
 		s.serveSearch(w, r, b)
 	case rest == "/random":

@@ -19,6 +19,7 @@
       <button type="button" class="save-side" data-save aria-pressed="{{if .Saved}}true{{else}}false{{end}}">{{if .Saved}}★ Saved{{else}}☆ Save article{{end}}</button>
       <button type="button" data-collect-side>▤ Add to a collection</button>
       <a href="/{{.Book.ID}}/random">⚄ Random article</a>
+      {{if .LinksHere}}<a href="{{.LinksHere}}">⇠ What links here</a>{{end}}
       <a href="{{.Source}}">‹/› View source</a>
       <a href="{{.Online}}" rel="noopener">↗ View on the web</a>
       <button type="button" data-print>⎙ Print or save as PDF</button>
@@ -59,7 +60,10 @@
       </div>
     </section>
     {{end}}
-    {{if .Categories}}<div class="catlinks" dir="auto"><b>Categories:</b> {{range .Categories}}<span>{{.}}</span>{{end}}</div>{{end}}
+    {{with .Members}}<section class="members" dir="auto"><h2>Articles in this category</h2>
+    <p class="muted">{{.Total}} article{{if ne .Total 1}}s{{end}}{{if .More}}; the first {{len .Items}} here, <a href="{{.All}}">all of them</a>{{end}}.</p>
+    <ul class="member-list">{{range .Items}}<li><a href="{{.URL}}">{{.Title}}</a></li>{{end}}</ul></section>{{end}}
+    {{if .Categories}}<div class="catlinks" dir="auto"><b>Categories:</b> {{range .Categories}}<a href="{{.URL}}">{{.Title}}</a>{{end}}</div>{{end}}
     <details class="pageinfo" dir="ltr">
       <summary>Page information</summary>
       <p>Page id {{.Page.ID}} · last edited {{.Page.Timestamp}} · <a href="{{.DataURL}}">structured data (JSON)</a> · <a href="{{.Source}}">wikitext source</a></p>

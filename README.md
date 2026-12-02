@@ -171,6 +171,15 @@ and parchment, with a Night theme for the evening.
   in the background) adds ranked results with highlighted snippets to the search page.
   Once built for a wiki, it is rebuilt automatically whenever a newer dump of that wiki
   arrives, and the old one is deleted with the old dump.
+- **What links here, and categories.** With search inside articles built, each
+  article has **What links here** (the articles linking to it), and its categories at
+  the bottom open their pages, listing the articles in them (also for categories with
+  no page of their own). They come from the links written into articles: links that
+  templates make (navigation boxes) and links through another name of the article (a
+  redirect) are not counted, and subcategories are not listed. On Simple English this
+  makes the index 40% larger (45 MB instead of 32 MB) and its build about a tenth
+  longer. An index built before this keeps working without them; the home page offers
+  to build it again.
 - **Places.** Articles with coordinates show a **Location** panel: an offline world
   map with the place marked and, with search inside articles built, the nearest
   articles by distance.

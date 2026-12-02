@@ -127,7 +127,12 @@ cite.citation { font-style: normal; }
 .toc li > a::before { content: counters(s, ".") " "; color: var(--ink-faint); }
 .quote-source { text-align: end; color: var(--ink-soft); }
 .catlinks { clear: both; border: 1px solid var(--line); background: var(--surface); border-radius: 10px; padding: 8px 12px; margin-top: 2.2em; font-size: 88%; display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
-.catlinks span { background: var(--surface-2); border-radius: 999px; padding: 1px 10px; }
+.catlinks span, .catlinks a { background: var(--surface-2); border-radius: 999px; padding: 1px 10px; }
+.catlinks a { text-decoration: none; }
+.catlinks a:hover { text-decoration: underline; }
+.members { margin-top: 2em; }
+.member-list { columns: 3 14em; column-gap: 2em; padding-left: 1.2em; }
+.member-list li { break-inside: avoid; }
 .page-foot { clear: both; margin-top: 2.2em; padding-top: 12px; border-top: 1px solid var(--line); color: var(--ink-soft); font-size: 80%; }
 .source { min-height: 60vh; }
 
