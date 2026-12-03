@@ -46,7 +46,7 @@ func TestEnglishDump(t *testing.T) {
 	if si.DBName != "testwiki" || si.Lang != "en" || si.MainPage() != "Main Page" || si.RTL() {
 		t.Fatalf("siteinfo: %+v", si)
 	}
-	if r.Index.Meta.Records != 248 {
+	if r.Index.Meta.Records != 249 {
 		t.Fatalf("records %d", r.Index.Meta.Records)
 	}
 	p, _, err := r.Lookup("babylon")

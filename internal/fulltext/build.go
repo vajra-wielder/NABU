@@ -54,8 +54,9 @@ const (
 // WordRules counts the changes to which words are indexed (vocab.go): an
 // index built with older rules works, and is built again when asked.
 // 1: general words, pairs; 2: titles make the vocabulary, titles of 2-4
-// words; 3: every article's links and categories kept.
-const WordRules = 3
+// words; 3: every article's links and categories kept; 4: the words of
+// redirects' titles count for their articles.
+const WordRules = 4
 
 // buildVersion is the format Build writes: FormatVersion, or 2 in tests
 // that check older indexes still work.
@@ -176,6 +177,12 @@ func Build(rd *dump.Reader, out, tmpDir string, opt Options) error {
 	}
 	defer docsTmp.Close()
 	b.docs = bufio.NewWriterSize(docsTmp, 1<<20)
+	redirTmp, err := os.Create(filepath.Join(tmpDir, "redirects"))
+	if err != nil {
+		return err
+	}
+	defer redirTmp.Close()
+	b.redirects = bufio.NewWriterSize(redirTmp, 1<<20)
 
 	site := rd.Site()
 	lang := Lang(rd.Files.DB, site)
@@ -247,6 +254,7 @@ func Build(rd *dump.Reader, out, tmpDir string, opt Options) error {
 				if err := b.addStream(r.docs); err != nil {
 					firstErr = err
 				}
+				b.keepRedirects(r.redirects)
 			}
 			if opt.Progress != nil {
 				opt.Progress(int64(next), int64(total))
@@ -268,6 +276,11 @@ func Build(rd *dump.Reader, out, tmpDir string, opt Options) error {
 		return err
 	}
 	b.phases["reading"] = time.Since(readStart).Seconds()
+	redirStart := time.Now()
+	if err := b.addRedirects(redirTmp, rules, titles, lang); err != nil {
+		return err
+	}
+	b.phases["redirects"] = time.Since(redirStart).Seconds()
 	b.lang = lang
 	meta := &Meta{Rules: WordRules, Version: buildVersion, Lang: lang, Stopwords: Stopwords(lang), Capital: CapitalNames(lang), Docs: int(b.ndocs), Geo: len(b.geo), Sources: dump.SourcesOf(rd.Files), Built: time.Now().UTC(), HasLinks: true}
 	tmpOut := out + ".tmp"
@@ -279,9 +292,10 @@ func Build(rd *dump.Reader, out, tmpDir string, opt Options) error {
 }
 
 type streamResult struct {
-	stream uint32
-	docs   []docOut
-	err    error
+	stream    uint32
+	docs      []docOut
+	redirects [][2]string // a redirect's title and the title it leads to
+	err       error
 }
 
 // Lang is the language of a wiki, for its list of little words.
@@ -310,53 +324,20 @@ func scanStream(rd *dump.Reader, site *dump.Siteinfo, s uint32, rules Rules, lan
 		}
 	}
 	for _, p := range pages {
-		if !dump.ContentNS(rd.Files.DB, p.NS) || p.Redirect != "" {
+		if !dump.ContentNS(rd.Files.DB, p.NS) {
+			continue
+		}
+		if p.Redirect != "" {
+			// Its name is another name of the article: searched for too.
+			if t := strings.TrimSpace(strings.SplitN(p.Redirect, "#", 2)[0]); t != "" && t != p.Title {
+				res.redirects = append(res.redirects, [2]string{p.Title, t})
+			}
 			continue
 		}
 		counts := map[string]int{}
 		titled := map[string]bool{}
 		add := func(w int) func(string, Case, bool) {
-			var win []string  // the last words, for titles of several words
-			var winH []uint64 // their hashes
-			first := true
-			return func(t string, c Case, brk bool) {
-				if brk {
-					win, winH = win[:0], winH[:0] // none across the end of a sentence or line
-				}
-				afterBreak := brk || first
-				first = false
-				if !rules.Keep(t, c) {
-					return // little words do not part a title: "bank of England"
-				}
-				if junk(t) {
-					win, winH = win[:0], winH[:0]
-					return
-				}
-				win, winH = append(win, t), append(winH, wordHash(t))
-				if len(win) > maxGram {
-					win, winH = win[1:], winH[1:]
-				}
-				for n := 2; n <= len(win); n++ {
-					g := win[len(win)-n:]
-					if g[0] != g[1] && titles.grams[n].hasHash(gramOf(winH[len(winH)-n:])) {
-						counts[gramKey(g)] += w
-					}
-				}
-				if w == 1 && !(c != Lower && !afterBreak) {
-					ok, seen := admitted[t]
-					if !seen {
-						ok = titles.admit(t, Lower, true, lang)
-						admitted[t] = ok
-					}
-					if !ok {
-						return
-					}
-				}
-				counts[t] += w
-				if w > 1 {
-					titled[t] = true
-				}
-			}
+			return adder(counts, titled, w, rules, titles, admitted, lang)
 		}
 		TokenizeBreaks(p.Title, add(3)) // title words weigh more
 		TokenizeBreaks(wikitext.PlainText(withoutBoilerplate(p.Text, lang), site), add(1))
@@ -392,6 +373,54 @@ func scanStream(rd *dump.Reader, site *dump.Siteinfo, s uint32, rules Rules, lan
 	return res
 }
 
+// adder returns the function that counts each word met (TokenizeBreaks)
+// into counts, w times: titles (w > 1) with all their words, the text
+// only with the words of the vocabulary; and titles of several words
+// met in it as one term.
+func adder(counts map[string]int, titled map[string]bool, w int, rules Rules, titles *titleSets, admitted map[string]bool, lang string) func(string, Case, bool) {
+	var win []string  // the last words, for titles of several words
+	var winH []uint64 // their hashes
+	first := true
+	return func(t string, c Case, brk bool) {
+		if brk {
+			win, winH = win[:0], winH[:0] // none across the end of a sentence or line
+		}
+		afterBreak := brk || first
+		first = false
+		if !rules.Keep(t, c) {
+			return // little words do not part a title: "bank of England"
+		}
+		if junk(t) {
+			win, winH = win[:0], winH[:0]
+			return
+		}
+		win, winH = append(win, t), append(winH, wordHash(t))
+		if len(win) > maxGram {
+			win, winH = win[1:], winH[1:]
+		}
+		for n := 2; n <= len(win); n++ {
+			g := win[len(win)-n:]
+			if g[0] != g[1] && titles.grams[n].hasHash(gramOf(winH[len(winH)-n:])) {
+				counts[gramKey(g)] += w
+			}
+		}
+		if w == 1 && !(c != Lower && !afterBreak) {
+			ok, seen := admitted[t]
+			if !seen {
+				ok = titles.admit(t, Lower, true, lang)
+				admitted[t] = ok
+			}
+			if !ok {
+				return
+			}
+		}
+		counts[t] += w
+		if w > 1 {
+			titled[t] = true
+		}
+	}
+}
+
 type geoRec struct {
 	doc      uint32
 	lat, lon float32
@@ -424,7 +453,17 @@ type ftsBuilder struct {
 
 	// articles: the hash of every article's title (wordHash): links to
 	// anything else (an article not written, a redirect) are not kept.
-	articles []uint64
+	articles       []titleDoc
+	articlesSorted bool
+
+	redirects *bufio.Writer // the redirects met, to add when every article is known
+	nredir    int
+}
+
+// titleDoc: an article's number by the hash of its title.
+type titleDoc struct {
+	h   uint64
+	doc uint32
 }
 
 func (b *ftsBuilder) addStream(docs []docOut) error {
@@ -443,7 +482,7 @@ func (b *ftsBuilder) addStream(docs []docOut) error {
 		b.lastStream, b.lastID = d.stream, d.pageID
 		b.docs.Write(tmp[:n])
 		b.docPos += uint64(n)
-		b.articles = append(b.articles, wordHash(d.title))
+		b.articles = append(b.articles, titleDoc{wordHash(d.title), doc})
 		n = binary.PutUvarint(tmp[:], uint64(len(d.title)))
 		b.docs.Write(tmp[:n])
 		b.docs.WriteString(d.title)
@@ -644,12 +683,7 @@ func (b *ftsBuilder) write(path string, docsTmp *os.File, meta *Meta, start time
 	words := newVocab(b.lang, b.oneWord) // the common words, for the pairs
 	var docs []posting
 	var list []byte
-	sort.Slice(b.articles, func(i, j int) bool { return b.articles[i] < b.articles[j] })
-	isArticle := func(title string) bool {
-		h := wordHash(title)
-		i := sort.Search(len(b.articles), func(i int) bool { return b.articles[i] >= h })
-		return i < len(b.articles) && b.articles[i] == h
-	}
+	isArticle := func(title string) bool { _, ok := b.docOfTitle(title); return ok }
 	for h.Len() > 0 {
 		term := h[0].term
 		docs = docs[:0]
@@ -675,6 +709,7 @@ func (b *ftsBuilder) write(path string, docsTmp *os.File, meta *Meta, start time
 				heap.Pop(&h)
 			}
 		}
+		docs = inOrder(docs)
 		df := uint32(len(docs))
 		titleDocs := uint32(0)
 		for i := range docs {
@@ -979,4 +1014,124 @@ func workerScan(rd *dump.Reader, scan func(wr *dump.Reader, s uint32, admitted m
 		admitted := map[string]bool{}
 		return func(s uint32) { scan(wr, s, admitted) }, closeIt
 	}
+}
+
+// redirectTF is the weight of a word of a redirect's title.
+const redirectTF = 8
+
+// keepRedirects writes the redirects of a bundle to the redirects file:
+// their articles may not have been read yet.
+func (b *ftsBuilder) keepRedirects(rs [][2]string) {
+	var tmp [binary.MaxVarintLen64]byte
+	for _, r := range rs {
+		for _, t := range r {
+			b.redirects.Write(tmp[:binary.PutUvarint(tmp[:], uint64(len(t)))])
+			b.redirects.WriteString(t)
+		}
+		b.nredir++
+	}
+}
+
+// docOfTitle is the number of the article titled t.
+func (b *ftsBuilder) docOfTitle(t string) (uint32, bool) {
+	if !b.articlesSorted {
+		sort.Slice(b.articles, func(i, j int) bool { return b.articles[i].h < b.articles[j].h })
+		b.articlesSorted = true
+	}
+	h := wordHash(t)
+	i := sort.Search(len(b.articles), func(i int) bool { return b.articles[i].h >= h })
+	if i < len(b.articles) && b.articles[i].h == h {
+		return b.articles[i].doc, true
+	}
+	return 0, false
+}
+
+// addRedirects gives each article the words of its redirects' titles,
+// as words of its title: "heart attack" finds Myocardial infarction.
+func (b *ftsBuilder) addRedirects(f *os.File, rules Rules, titles *titleSets, lang string) error {
+	if err := b.redirects.Flush(); err != nil {
+		return friendly(err)
+	}
+	if _, err := f.Seek(0, io.SeekStart); err != nil {
+		return err
+	}
+	r := bufio.NewReaderSize(f, 1<<20)
+	read := func() (string, error) {
+		n, err := binary.ReadUvarint(r)
+		if err != nil {
+			return "", err
+		}
+		buf := make([]byte, n)
+		_, err = io.ReadFull(r, buf)
+		return string(buf), err
+	}
+	counts, titled := map[string]int{}, map[string]bool{}
+	for i := 0; i < b.nredir; i++ {
+		title, err := read()
+		if err != nil {
+			return err
+		}
+		target, err := read()
+		if err != nil {
+			return err
+		}
+		doc, ok := b.docOfTitle(target)
+		if !ok {
+			continue // to a redirect, or to nothing
+		}
+		for k := range counts {
+			delete(counts, k)
+		}
+		for k := range titled {
+			delete(titled, k)
+		}
+		TokenizeBreaks(title, adder(counts, titled, 3, rules, titles, nil, lang))
+		for t := range counts {
+			list, ok := b.batch[t]
+			if !ok {
+				b.mem += len(t) + 64
+			}
+			// The highest weight: another name of the article counts as
+			// much as a word it is full of (the bonus for words in the
+			// title itself is given when searching, from the title alone).
+			b.batch[t] = append(list, posting{doc, redirectTF | inTitle})
+			b.mem += 8
+		}
+		if b.mem >= b.budget {
+			if err := b.flush(); err != nil {
+				return err
+			}
+		}
+	}
+	return nil
+}
+
+// inOrder sorts a word's articles when the redirects added some out of
+// order, an article met twice counted once (its weights added).
+func inOrder(ps []posting) []posting {
+	sorted := true
+	for i := 1; i < len(ps); i++ {
+		if ps[i].doc <= ps[i-1].doc {
+			sorted = false
+			break
+		}
+	}
+	if sorted {
+		return ps
+	}
+	sort.SliceStable(ps, func(i, j int) bool { return ps[i].doc < ps[j].doc })
+	out := ps[:1]
+	for _, p := range ps[1:] {
+		last := &out[len(out)-1]
+		if p.doc != last.doc {
+			out = append(out, p)
+			continue
+		}
+		tf := int(last.tf&^inTitle) + int(p.tf&^inTitle)
+		if tf > 127 {
+			tf = 127
+		}
+		last.tf = uint8(tf) | (last.tf|p.tf)&inTitle
+	}
+	return out
 }

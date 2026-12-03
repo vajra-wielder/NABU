@@ -36,7 +36,7 @@ func TestSlim(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if res.Pages != 248 || res.Kept != 247 || res.After >= res.Before {
+		if res.Pages != 249 || res.Kept != 248 || res.After >= res.Before {
 			t.Fatalf("result %+v", res)
 		}
 		ents, _ := os.ReadDir(dir)
@@ -75,7 +75,7 @@ func TestSlim(t *testing.T) {
 				n++
 			}
 		}
-		if n != 247 {
+		if n != 248 {
 			t.Fatalf("%d pages checked", n)
 		}
 		if r.Site().Sitename != orig.Site().Sitename {

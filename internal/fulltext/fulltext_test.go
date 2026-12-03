@@ -563,3 +563,35 @@ func TestLinksAndCategories(t *testing.T) {
 		t.Fatalf("a link searched as a word: %q", res.Terms)
 	}
 }
+
+// A redirect's name finds its article.
+func TestRedirectNamesSearched(t *testing.T) {
+	rd := openDump(t, "../../testdata", "testwiki")
+	out := filepath.Join(t.TempDir(), "t.nfts")
+	if err := Build(rd, out, t.TempDir(), Options{Workers: 2, MemBudget: 4000}); err != nil {
+		t.Fatal(err)
+	}
+	ix, err := Open(out, rd.Files)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer ix.Close()
+	// "Nebo deity" is another name of Nabu; no article has the word.
+	res, err := ix.Search("nebo", 0, 10)
+	if err != nil || res.Total != 1 || res.Hits[0].Title != "Nabu" {
+		t.Fatalf("nebo: %+v %v", res, err)
+	}
+}
+
+func TestInOrder(t *testing.T) {
+	got := inOrder([]posting{{1, 2}, {5, 1}, {3, 3 | inTitle}, {5, 3 | inTitle}, {2, 1}})
+	want := []posting{{1, 2}, {2, 1}, {3, 3 | inTitle}, {5, 4 | inTitle}}
+	if len(got) != len(want) {
+		t.Fatalf("%v", got)
+	}
+	for i := range want {
+		if got[i] != want[i] {
+			t.Fatalf("%v, want %v", got, want)
+		}
+	}
+}

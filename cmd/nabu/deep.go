@@ -133,9 +133,9 @@ func prepareFullText(d *drive.Layout, f *dump.Files, rebuild bool) error {
 	if ix, err := fulltext.Open(out, f); err == nil {
 		ph := ix.Meta.Phases
 		ix.Close()
-		fmt.Printf("  of which: reading the titles %s, the articles %s (%s waiting for word lists to be written), merging %d runs %s, writing %s\n",
+		fmt.Printf("  of which: reading the titles %s, the articles %s (%s waiting for word lists to be written), other names (redirects) %s, merging %d runs %s, writing %s\n",
 			timer.Elapsed(secs(ph["titles"])), timer.Elapsed(secs(ph["reading"])), timer.Elapsed(secs(ph["waiting for runs"])),
-			ix.Meta.Runs, timer.Elapsed(secs(ph["merging"])), timer.Elapsed(secs(ph["writing"])))
+			timer.Elapsed(secs(ph["redirects"])), ix.Meta.Runs, timer.Elapsed(secs(ph["merging"])), timer.Elapsed(secs(ph["writing"])))
 	}
 	return nil
 }

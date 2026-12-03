@@ -101,6 +101,7 @@ def pages_en():
     yield ("Nabu", 0, None, "'''Nabu''' was the god of scribes.\n\n== Worship ==\nIn [[Babylon]] and at Borsippa {{coord|32.39|44.34}}.")
     yield ("Écriture", 0, None, "French word for writing.")
     yield ("God of scribes", 0, "Nabu", "#REDIRECT [[Nabu#Worship]]")
+    yield ("Nebo deity", 0, "Nabu", "#REDIRECT [[Nabu]]")
     yield ("Template:Infobox settlement", 10, None, "<includeonly>...</includeonly>")
     yield ("Category:Ancient cities", 14, None, "Cities of antiquity.")
     rnd = random.Random(7)
