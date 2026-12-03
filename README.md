@@ -66,7 +66,8 @@ can be pulled out at any time, even while NABU is running (see
 - **Pictures**: dumps hold text only, so NABU fetches pictures when the computer is
   online and keeps each one it shows on the drive. To have them before going offline,
   each Wikipedia's card on the home page offers **Keep main pictures** or **Keep all
-  pictures**.
+  pictures**. For English, the Essentials and the articles they link to get their
+  pictures first, within the first hour or two.
 
 **Keeping things**
 - **Save** an article to read later, and see your reading history. Both are kept on the

@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"github.com/vajra-wielder/nabu/internal/essentials"
 	"os"
 	"path/filepath"
 	"sync"
@@ -358,6 +359,7 @@ func (l *Library) runPictures(ctx context.Context, db string) error {
 				}
 			}
 		}()
+		j.First = firstPictures(db)
 		release := sysutil.KeepAwake() // (not while waiting)
 		err = pictures.Run(runCtx, j, rd, st, l.pics.Fetch, rd.Site().Host(), l.pics.Busy, l.pics.Full, func(p pictures.Progress) {
 			l.picReport(db, p)
@@ -410,3 +412,17 @@ func (l *Library) autoPictures(b *Book) {
 }
 
 func humanGB(n int64) string { return fmt.Sprintf("%.0f GB", float64(n)/1e9) }
+
+// firstPictures are the articles whose pictures a wiki's download keeps
+// first, with the main picture of each article they link to: the
+// Essentials, for English and Simple English.
+func firstPictures(db string) []string {
+	if db != "enwiki" && db != "simplewiki" {
+		return nil
+	}
+	var out []string
+	for _, g := range essentials.Groups() {
+		out = append(out, g.Titles...)
+	}
+	return out
+}

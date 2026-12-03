@@ -39,6 +39,12 @@ type Job struct {
 	Missing int       `json:"missing"`
 	Started time.Time `json:"started"`
 	Seconds float64   `json:"seconds"` // time spent running
+
+	// First: articles whose pictures come before the rest (the
+	// Essentials), then the main picture of each article they link to.
+	// FirstDone: that is done for this dump.
+	First     []string `json:"-"`
+	FirstDone bool     `json:"first_done,omitempty"`
 }
 
 // Tiers: a job goes through the dump three times, longest articles first
@@ -164,6 +170,13 @@ func Run(ctx context.Context, j *Job, rd *dump.Reader, st Stores, f *Fetcher, ho
 		j.Seconds = elapsed()
 		j.Save(st.Wiki.Dir)
 		st.Sync()
+	}
+	if !j.FirstDone && len(j.First) > 0 {
+		if err := runFirst(ctx, j, rd, st, f, host, busy, full, report, save); err != nil {
+			return err
+		}
+		j.FirstDone = true
+		save()
 	}
 	for j.Pass < len(Tiers) {
 		if err := runPass(ctx, j, rd, st, f, host, busy, full, report, elapsed, save); err != nil {

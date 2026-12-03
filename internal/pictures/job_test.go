@@ -61,6 +61,9 @@ func spreadReader(t *testing.T) *dump.Reader {
 			if p == 0 {
 				text = fmt.Sprintf("[[File:Picture %d.jpg|thumb|A picture]] Text.", s)
 			}
+			if id == 1 {
+				text += " See [[Article 7]]." // which has Picture 2
+			}
 			fmt.Fprintf(&xml, "<page><title>Article %d</title><ns>0</ns><id>%d</id><revision><text>%s</text></revision></page>\n", id, id, text)
 			fmt.Fprintf(&index, "%d:%d:Article %d\n", off, id, id)
 		}
@@ -253,6 +256,44 @@ func TestRunResumesWithoutRefetching(t *testing.T) {
 	for i := 0; i < 40; i++ {
 		if !st.Has(fmt.Sprintf("Picture %d.jpg", i)) {
 			t.Errorf("picture %d not kept", i)
+		}
+	}
+}
+
+// The Essentials' pictures come first, then those of the articles they
+// link to, then the rest, none asked for twice.
+func TestRunFirst(t *testing.T) {
+	rd := spreadReader(t)
+	var mu sync.Mutex
+	var asked []string
+	srv := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		mu.Lock()
+		asked = append(asked, r.URL.Query().Get("titles"))
+		mu.Unlock()
+		w.Write([]byte(`{"query":{"pages":[]}}`))
+	}))
+	defer srv.Close()
+	f := NewFetcher(srv.Client(), "NABU/test")
+	dir := t.TempDir()
+	w, _ := Open(filepath.Join(dir, "testwiki"))
+	c, _ := Open(filepath.Join(dir, Commons))
+	defer w.Close()
+	defer c.Close()
+	j := &Job{Mode: All, Dump: rd.Files.Key(), First: []string{"Article 1"}}
+	host := strings.TrimPrefix(srv.URL, "https://")
+	if err := Run(context.Background(), j, rd, Stores{Wiki: w, Shared: c}, f, host, nil, nil, func(Progress) {}); err != nil {
+		t.Fatal(err)
+	}
+	if !j.Done || !j.FirstDone || j.Missing != 40 {
+		t.Fatalf("job %+v", j)
+	}
+	if len(asked) < 3 || !strings.Contains(asked[0], "Picture_0.jpg") || strings.Contains(asked[0], "|") ||
+		!strings.Contains(asked[1], "Picture_2.jpg") || strings.Contains(asked[1], "|") {
+		t.Fatalf("asked %q", asked)
+	}
+	for _, a := range asked[2:] {
+		if strings.Contains(a, "Picture_0.jpg") || strings.Contains(a, "Picture_2.jpg") {
+			t.Fatalf("asked again: %q", asked)
 		}
 	}
 }
