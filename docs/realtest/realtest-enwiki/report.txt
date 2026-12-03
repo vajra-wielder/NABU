@@ -1,18 +1,18 @@
-NABU real-data test  2026-12-02 12:48Z  MINGW64_NT-10.0-26300  NABU dev (windows/amd64, go1.24.7)
+NABU real-data test  2026-12-02 13:59Z  MINGW64_NT-10.0-26300  NABU dev (windows/amd64, go1.24.7)
 drive /c/Users/Dev/Projects/NABU-test  wiki enwiki
 NABU folder: C:\Users\Dev\Projects\NABU-test
   enwiki  2026-11-01  1 file(s), 22.8 GB: Wikipedia, en, 23139728 pages (19357214 in main namespace), main page "Main Page"
-[prepare] PASS in 0.4 s
+[prepare] PASS in 0.2 s
     title index 463M, full-text 2.3G, dumps 23G
-[check] PASS in 1094.7 s
+[check] PASS in 622.0 s
       It has no repair data yet: nabu protect makes it (about 3% of its size), so damage can be mended without another drive.
 [startup] server answering after 0.5 s
-[titles] 20 requests, 0 failed, median 0.183s, max 0.707s
-[fulltext] 10 requests, 0 failed, median 0.219s, max 0.869s
-[long] 10 requests, 0 failed, median 0.366s, max 1.096s
-[odd] 14 requests, 0 failed, median 0.112s, max 1.041s
-[crawl] 3000 random articles, 0 failed, median 0.055s, max 1.229s, 0 over 2 s
+[titles] 20 requests, 0 failed, median 0.146s, max 0.347s
+[fulltext] 10 requests, 0 failed, median 0.120s, max 0.205s
+[long] 10 requests, 0 failed, median 0.153s, max 0.230s
+[odd] 14 requests, 0 failed, median 0.051s, max 0.200s
+[crawl] 3000 random articles, 0 failed, median 0.046s, max 0.464s, 0 over 2 s
 [failures] 0 total
 [server log] 0 error/panic lines
-[memory] server peak RSS 2492 MB
+[memory] server peak RSS 368 MB
 done. Full logs in /c/Users/Dev/Projects/NABU/docs/realtest/realtest-enwiki
