@@ -157,8 +157,16 @@ func (r *renderer) callTemplate(inner string, block bool) string {
 	if h, ok := handlers[c.name]; ok {
 		return h(r, c)
 	}
+	if UnknownTemplate != nil {
+		UnknownTemplate(c.name, c.block, len(c.pos)+len(c.named))
+	}
 	return r.fallback(c)
 }
+
+// UnknownTemplate, when set (studies of real articles), is told of every
+// template NABU has no handler of its own for: its name, whether it is
+// alone on its line, how many parameters it has.
+var UnknownTemplate func(name string, block bool, params int)
 
 // magic variables with no arguments.
 func (r *renderer) magic(name string) (string, bool) {
