@@ -151,12 +151,7 @@ func init() {
 	// Hatnotes.
 	hat := func(label string) handler {
 		return func(r *renderer, c *call) string {
-			var links []string
-			for _, p := range c.pos {
-				if p != "" {
-					links = append(links, "[["+p+"]]")
-				}
-			}
+			links := wikiLinks(c.pos)
 			if len(links) == 0 {
 				return ""
 			}
@@ -167,12 +162,7 @@ func init() {
 	reg(hat("See also: "), "see also", "seealso", "see", "véase también", "voir aussi", "ver também", "см. также", "انظر أيضا", "همچنین ببینید", "参见", "se også", "lihat pula")
 	reg(hat("Further information: "), "further", "further information", "details", "more")
 	reg(func(r *renderer, c *call) string {
-		var links []string
-		for _, p := range c.pos {
-			if p != "" {
-				links = append(links, "[["+p+"]]")
-			}
-		}
+		links := wikiLinks(c.pos)
 		if len(links) == 0 {
 			return ""
 		}
@@ -482,6 +472,17 @@ func nonEmpty(vs []string) []string {
 	for _, v := range vs {
 		if strings.TrimSpace(v) != "" {
 			out = append(out, v)
+		}
+	}
+	return out
+}
+
+// wikiLinks makes each non-empty title a [[link]].
+func wikiLinks(titles []string) []string {
+	var out []string
+	for _, t := range titles {
+		if t != "" {
+			out = append(out, "[["+t+"]]")
 		}
 	}
 	return out

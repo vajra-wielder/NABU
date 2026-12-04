@@ -51,12 +51,7 @@ func init() {
 		if use == "" {
 			use = "other uses"
 		}
-		var pages []string
-		for _, p := range c.pos[min(1, len(c.pos)):] {
-			if p != "" {
-				pages = append(pages, "[["+p+"]]")
-			}
-		}
+		pages := wikiLinks(c.pos[min(1, len(c.pos)):])
 		if len(pages) == 0 {
 			pages = []string{disamb(r)}
 		}
@@ -65,12 +60,7 @@ func init() {
 	reg(func(r *renderer, c *call) string { return hatDiv(r, c.arg(0)) }, "hatnote", "rellink")
 	reg(func(r *renderer, c *call) string { return c.arg(0) }, "hatnote group")
 	reg(func(r *renderer, c *call) string {
-		var links []string
-		for _, p := range c.pos {
-			if p != "" {
-				links = append(links, "[["+p+"]]")
-			}
-		}
+		links := wikiLinks(c.pos)
 		if len(links) == 0 {
 			links = []string{"[[List of " + strings.ToLower(r.ctx.Title[:min(1, len(r.ctx.Title))]) + r.ctx.Title[min(1, len(r.ctx.Title)):] + "]]"}
 		}
