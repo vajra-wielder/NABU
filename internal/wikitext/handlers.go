@@ -159,32 +159,22 @@ func init() {
 	// Hatnotes.
 	hat := func(label string) handler {
 		return func(r *renderer, c *call) string {
-			var links []string
-			for _, p := range c.pos {
-				if p != "" {
-					links = append(links, "[["+p+"]]")
-				}
-			}
+			links := wikiLinks(c.pos)
 			if len(links) == 0 {
 				return ""
 			}
-			return r.blockPH(`<div class="hatnote">` + label + r.inline(joinAnd(links)) + "</div>")
+			return hatnote(r, label+joinAnd(links))
 		}
 	}
 	reg(hat("Main article: "), "main", "main article", "main page", "principal", "artículo principal", "article détaillé", "artigo principal", "основная статья", "مقالة مفصلة", "مقاله اصلی", "主条目", "hovedartikel", "artikel utama")
 	reg(hat("See also: "), "see also", "seealso", "see", "véase también", "voir aussi", "ver também", "см. также", "انظر أيضا", "همچنین ببینید", "参见", "se også", "lihat pula")
 	reg(hat("Further information: "), "further", "further information", "details", "more")
 	reg(func(r *renderer, c *call) string {
-		var links []string
-		for _, p := range c.pos {
-			if p != "" {
-				links = append(links, "[["+p+"]]")
-			}
-		}
+		links := wikiLinks(c.pos)
 		if len(links) == 0 {
 			return ""
 		}
-		return r.blockPH(`<div class="hatnote">Not to be confused with ` + r.inline(joinAnd(links)) + ".</div>")
+		return hatnote(r, "Not to be confused with "+joinAnd(links)+".")
 	}, "distinguish")
 	reg(func(r *renderer, c *call) string {
 		if c.arg(0) == "" {
@@ -194,7 +184,7 @@ func init() {
 		if c.arg(1) != "" && c.arg(2) != "" {
 			s += " For " + c.arg(1) + ", see [[" + c.arg(2) + "]]."
 		}
-		return r.blockPH(`<div class="hatnote">` + r.inline(s) + "</div>")
+		return hatnote(r, s)
 	}, "about")
 
 	// References in template form.
@@ -493,6 +483,21 @@ func nonEmpty(vs []string) []string {
 		}
 	}
 	return out
+}
+
+// wikiLinks links each title given: [[A]], [[B]].
+func wikiLinks(titles []string) []string {
+	var out []string
+	for _, t := range nonEmpty(titles) {
+		out = append(out, "[["+t+"]]")
+	}
+	return out
+}
+
+// hatnote is a note at the top of an article or a section: what else a
+// title may mean, where more is said.
+func hatnote(r *renderer, s string) string {
+	return r.blockPH(`<div class="hatnote">` + r.inline(s) + "</div>")
 }
 
 func joinAnd(xs []string) string {

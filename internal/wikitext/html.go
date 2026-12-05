@@ -70,17 +70,16 @@ func sanitizeStyle(s string) string {
 	return strings.TrimSpace(s)
 }
 
-func escAttr(s string) string {
-	r := strings.NewReplacer("&", "&amp;", `"`, "&quot;", "'", "&#39;", "<", "&lt;", ">", "&gt;")
-	return r.Replace(s)
-}
+var (
+	attrEscaper = strings.NewReplacer("&", "&amp;", `"`, "&quot;", "'", "&#39;", "<", "&lt;", ">", "&gt;")
+	textEscaper = strings.NewReplacer("&", "&amp;", "<", "&lt;", ">", "&gt;")
+)
+
+func escAttr(s string) string { return attrEscaper.Replace(s) }
 
 // escText escapes text for HTML but leaves apostrophes (for ”'bold”')
 // and NABU's placeholder markers alone.
-func escText(s string) string {
-	r := strings.NewReplacer("&", "&amp;", "<", "&lt;", ">", "&gt;")
-	return r.Replace(s)
-}
+func escText(s string) string { return textEscaper.Replace(s) }
 
 var tagRe = regexp.MustCompile(`^<(/?)([A-Za-z][A-Za-z0-9]*)((?:\s+[^<>]*?)?)\s*(/?)>`)
 var entityRe = regexp.MustCompile(`^&(#[0-9]{1,7}|#[xX][0-9a-fA-F]{1,6}|[A-Za-z][A-Za-z0-9]{1,31});`)
