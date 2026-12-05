@@ -132,13 +132,7 @@ func init() {
 	reg(func(r *renderer, c *call) string {
 		// {{nihongo|English|漢字|romaji}}
 		out := c.arg(0)
-		var extra []string
-		for _, p := range c.pos[min(1, len(c.pos)):] {
-			if p != "" {
-				extra = append(extra, p)
-			}
-		}
-		if len(extra) > 0 {
+		if extra := nonEmpty(c.rest()); len(extra) > 0 {
 			out += " (" + strings.Join(extra, ", ") + ")"
 		}
 		return out
@@ -196,12 +190,7 @@ func init() {
 	}, "refn", "ref")
 	reg(func(r *renderer, c *call) string {
 		// {{sfn|Smith|2001|p=12}}: short footnote
-		var who []string
-		for _, p := range c.pos {
-			if p != "" {
-				who = append(who, p)
-			}
-		}
+		who := nonEmpty(c.pos)
 		if len(who) == 0 {
 			return ""
 		}
@@ -225,12 +214,7 @@ func init() {
 		return r.addRef("", "sfn:"+t, t, false)
 	}, "sfn", "sfnp", "sfnm", "harvnb", "harvp", "harv", "sfnref")
 	reg(func(r *renderer, c *call) string {
-		var who []string
-		for _, p := range c.pos {
-			if p != "" {
-				who = append(who, p)
-			}
-		}
+		who := nonEmpty(c.pos)
 		if len(who) > 1 {
 			return joinAnd(who[:len(who)-1]) + " (" + who[len(who)-1] + ")"
 		}
@@ -356,7 +340,7 @@ func init() {
 		return ""
 	}, "age", "age in years", "years ago", "edad")
 	reg(func(r *renderer, c *call) string {
-		years := nonEmpty(c.pos[min(1, len(c.pos)):])
+		years := nonEmpty(c.rest())
 		if len(years) == 0 {
 			return c.arg(0)
 		}
