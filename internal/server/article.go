@@ -174,21 +174,6 @@ func (s *Server) renderPage(b *library.Book, page *dump.Page) *wikitext.Output {
 	return wikitext.Render(page.Text, ctx)
 }
 
-// loadFollow reads a page by title, following one redirect.
-func (s *Server) loadFollow(b *library.Book, title string) (*dump.Page, error) {
-	rd := b.Reader()
-	p, _, err := rd.Lookup(title)
-	if err != nil {
-		return nil, err
-	}
-	if p.Redirect != "" {
-		if q, _, err := rd.Lookup(p.Redirect); err == nil {
-			return q, nil
-		}
-	}
-	return p, nil
-}
-
 func keepQuery(r *http.Request) string {
 	if r.URL.RawQuery != "" {
 		return "?" + r.URL.RawQuery

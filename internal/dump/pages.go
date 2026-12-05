@@ -105,6 +105,21 @@ func (r *Reader) Lookup(title string) (*Page, Entry, error) {
 	return p, e, err
 }
 
+// LookupFollow reads a page by title, following one redirect (the
+// redirect itself when what it leads to is missing).
+func (r *Reader) LookupFollow(title string) (*Page, error) {
+	p, _, err := r.Lookup(title)
+	if err != nil {
+		return nil, err
+	}
+	if p.Redirect != "" {
+		if q, _, err := r.Lookup(p.Redirect); err == nil {
+			return q, nil
+		}
+	}
+	return p, nil
+}
+
 type xmlPage struct {
 	Title    string `xml:"title"`
 	NS       int    `xml:"ns"`

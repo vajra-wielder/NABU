@@ -163,7 +163,7 @@ func (s *Server) collectInto(slug, bookID, title string) (*collect.Collection, e
 	if b == nil || b.Reader() == nil {
 		return nil, errors.New("that Wikipedia is not available")
 	}
-	page, err := s.loadFollow(b, title)
+	page, err := b.Reader().LookupFollow(title)
 	if err != nil {
 		return nil, errors.New("no such article")
 	}

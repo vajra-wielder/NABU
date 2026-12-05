@@ -147,7 +147,7 @@ func (s *Server) runEssentials(ctx context.Context, b *library.Book, groups []es
 		}
 		for _, g := range groups {
 			for _, title := range g.Titles {
-				if page, err := s.loadFollow(b, title); err == nil {
+				if page, err := b.Reader().LookupFollow(title); err == nil {
 					names = append(names, pictures.PageNames(page.Title, page.Text, b.Site(), false)...)
 				}
 				done++
