@@ -191,15 +191,9 @@ func (s *Server) runEssentials(ctx context.Context, b *library.Book, groups []es
 			if ctx.Err() != nil {
 				return missing, firstErr
 			}
-			if p, ok := live[title]; ok {
-				html, it, files, err := s.savedCopy(b, p, name, true)
-				if err == nil {
-					it.Title = title
-					if _, err = s.collections.Add(slug, it, html, []byte(p.Text), files); err == nil {
-						step()
-						continue
-					}
-				}
+			if p, ok := live[title]; ok && s.saveLive(slug, name, b, title, p) == nil {
+				step()
+				continue
 			}
 			// Saved again each time: brings copies up to date with the
 			// newest dump, and adds the pictures once online.
