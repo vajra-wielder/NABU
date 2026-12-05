@@ -387,7 +387,16 @@ func (r *renderer) infobox(c *call) string {
 	if title == "" {
 		title = r.ctx.Title
 	}
+	// The sections of a chemistry box ({{Chembox Properties}}...) are
+	// boxes of their own inside it: titled by what they are.
+	section := ""
+	if strings.HasPrefix(c.name, "chembox ") {
+		section = upperFirstRune(strings.TrimPrefix(c.name, "chembox "))
+		title = section
+	}
 	var b strings.Builder
+	var ids strings.Builder // a chemistry or drug box's database codes
+	nIDs := 0
 	// A part of the name made by a template NABU leaves out ("Water
 	// ({{chem2|H2O}})") would leave "Water ()".
 	titleHTML := emptyParens.ReplaceAllString(r.fragment(title), "")
@@ -396,6 +405,11 @@ func (r *renderer) infobox(c *call) string {
 	for _, k := range []string{"image", "image_name", "logo", "flag", "imagen", "immagine", "imagem", "bild", "image1", "изображение", "صورة", "تصویر", "gambar", "billede", "image_flag", "map_image", "image_map"} {
 		if v := c.named[k]; strings.TrimSpace(v) != "" {
 			name := strings.TrimSpace(v)
+			// "Image:exp.svg{{!}}class=skin-invert-image": the file, then
+			// settings for Wikipedia's own pages
+			if i := strings.Index(name, "{{!}}"); i > 0 && !strings.Contains(name[:i], "{{") {
+				name = strings.TrimSpace(name[:i])
+			}
 			if strings.Contains(name, "{{") || strings.Contains(name, "<") || strings.Contains(name, "\x01") {
 				// a map or cropping template: render it; keep it only if
 				// it produced something
@@ -442,12 +456,93 @@ func (r *renderer) infobox(c *call) string {
 		}
 	} else {
 		used := map[string]bool{}
+		chem := isChemBox(c.name)
+		if chem {
+			// The atoms counted (C = 6, H = 12): the formula, if not written.
+			f, atoms := chemFormula(c)
+			for k := range atoms {
+				used[k] = true
+			}
+			if f != "" && c.get("formula", "chemical_formula") == "" {
+				b.WriteString(`<tr><th scope="row">Formula</th><td>` + r.inlinePH(f) + "</td></tr>")
+				rows++
+			}
+		}
 		for _, k := range c.keys {
 			if used[k] || skipInfoboxKey(k) {
 				continue
 			}
 			v := strings.TrimSpace(c.named[k])
 			label := humanKey(k)
+			if chem {
+				// database codes: folded away below
+				if chemIDs[k] {
+					if v != "" && r.infoRow(&ids, escText(humanKey(k)), v) {
+						nIDs++
+					}
+					continue
+				}
+				// a note to a field goes with it: legal_au_comment
+				if strings.HasSuffix(k, "_comment") || strings.HasSuffix(k, "_notes") || k == "atc_suffix" || k == "atc_supplemental" {
+					if _, ok := c.named[strings.TrimSuffix(strings.TrimSuffix(k, "_comment"), "_notes")]; ok || strings.HasPrefix(k, "atc_") {
+						continue
+					}
+				}
+				if l, ok := drugLabel(k); ok {
+					label = l
+				}
+				if k == "atc_prefix" {
+					// A01 + AD05: one code
+					label = "ATC code"
+					v = strings.TrimSpace(v + strings.TrimSpace(c.named["atc_suffix"]))
+					if sup := strings.Trim(strings.TrimSpace(c.named["atc_supplemental"]), ", "); sup != "" {
+						v += ", " + sup
+					}
+				}
+				if u := drugUnits[k]; u != "" && isNumber(v) {
+					v += "&nbsp;" + u
+				}
+				if k == "solubility" {
+					// solubility = 3, sol_units = g/L
+					if u := strings.TrimSpace(c.named["sol_units"]); u != "" {
+						v += "&nbsp;" + u
+					}
+				}
+				if k == "sol_units" || k == "melting_notes" || k == "boiling_notes" || k == "density_notes" {
+					continue // with their fields
+				}
+				for _, suf := range []string{"_comment", "_notes"} {
+					if note := strings.TrimSpace(c.named[k+suf]); note != "" && v != "" {
+						v += " " + note
+					}
+				}
+				for base, note := range map[string]string{"melting_point": "melting_notes", "boiling_point": "boiling_notes", "density": "density_notes"} {
+					if k == base {
+						if n := strings.TrimSpace(c.named[note]); n != "" && v != "" {
+							v += " " + n
+						}
+					}
+				}
+				if l, ok := chemKeys[k]; ok {
+					label = l
+					if u := chemUnits[k]; u != "" && v != "" && !strings.ContainsAny(v, "°K") {
+						v += "&nbsp;" + u
+					}
+				}
+				// {{Chembox Related}}: OtherFunction_label = nitrogen hydrides
+				if k == "otherfunction_label" {
+					used["otherfunction"] = true
+					if fv := strings.TrimSpace(c.named["otherfunction"]); fv != "" && v != "" {
+						if r.infoRow(&b, escText("Related "+v), fv) {
+							rows++
+						}
+					}
+					continue
+				}
+				if strings.HasPrefix(k, "otherfunction") || k == "verifiedrevid" {
+					continue
+				}
+			}
 			// "leader_title1 = President" + "leader_name1 = X" -> President: X
 			if i := strings.Index(k, "_title"); i > 0 {
 				nameKey := k[:i] + "_name" + k[i+len("_title"):]
@@ -502,7 +597,15 @@ func (r *renderer) infobox(c *call) string {
 			}
 		}
 	}
+	if nIDs > 0 {
+		b.WriteString(`<tr><td colspan="2" class="infobox-full"><details class="infobox-more"><summary>Identifiers</summary><table class="infobox-ids">` +
+			ids.String() + "</table></details></td></tr>")
+	}
 	b.WriteString("</table>")
+	if section == "Identifiers" {
+		// codes for databases (InChI, UNII, ChEMBL...): folded away
+		return r.blockPH(`<details class="infobox-more"><summary>Identifiers</summary>` + b.String() + "</details>")
+	}
 	return r.blockPH(b.String())
 }
 

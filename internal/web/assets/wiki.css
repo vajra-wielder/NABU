@@ -221,3 +221,10 @@ math .tex-tt mi, math .tex-tt mn { font-family: monospace; font-style: normal; t
 .navbox-table td .navbox-table th { background: transparent; }
 @media (max-width: 640px) { .navbox-table th { white-space: normal; width: auto; } }
 @media print { .navbox { display: none; } }
+
+/* Sections inside a box (chemistry boxes: Properties, Hazards...) */
+.infobox .infobox .infobox-title { font-size: 1em; padding: .3em .6em; }
+.infobox .infobox { width: 100%; margin: 0; border: 0; box-shadow: none; }
+.infobox-more > summary { cursor: pointer; background: var(--surface-2); font-weight: 600; padding: .3em .7em; text-align: center; }
+.infobox-more[open] > summary { border-bottom: 1px solid var(--line); }
+.infobox-ids { width: 100%; border-collapse: collapse; text-align: start; }

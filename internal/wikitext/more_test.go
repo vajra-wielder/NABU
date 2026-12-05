@@ -75,3 +75,41 @@ func TestNavboxFromTemplatePage(t *testing.T) {
 		t.Errorf("navbox from nothing: %s", html)
 	}
 }
+
+func TestInfoboxImageAndChemistrySections(t *testing.T) {
+	html := render(t, "{{Infobox mathematical function\n| name = Exponential\n| image = Image:exp.svg{{!}}class=skin-invert-image\n| caption = Graph\n}}").HTML
+	has(t, html, `https://img.example/exp.svg`, "Graph")
+	if strings.Contains(html, "skin-invert") || strings.Contains(html, "Image:exp") {
+		t.Errorf("image settings shown:\n%s", html)
+	}
+	html = render(t, "{{Chembox\n| Name = Ammonia\n| Section1 = {{Chembox Identifiers\n| CASNo = 7664-41-7\n| UNII = 5138Q19F1X\n}}\n| Section2 = {{Chembox Properties\n| Formula = NH3\n| BoilingPtC = −33.34\n}}\n}}").HTML
+	has(t, html, `<details class="infobox-more"><summary>Identifiers</summary>`, "7664-41-7",
+		`class="infobox-title">Properties</th>`)
+}
+
+func TestChemistryBoxFields(t *testing.T) {
+	html := render(t, "{{Chembox\n| Name = Glucose\n| Section2 = {{Chembox Properties\n| C=6 | H=12 | O=6\n| MeltingPtC = 146\n| pKa = 12.16\n}}\n| Section3 = {{Chembox Hazards\n| GHSSignalWord = Warning\n| NFPA-H = 1\n}}\n| Section4 = {{Chembox Related\n| OtherFunction_label = sugars\n| OtherFunction = [[Fructose]]\n}}\n}}").HTML
+	has(t, html, `<th scope="row">Formula</th><td>C<sub>6</sub>H<sub>12</sub>O<sub>6</sub></td>`,
+		`<th scope="row">Melting point</th><td>146&nbsp;°C</td>`, `<th scope="row">Acidity (pKa)</th>`,
+		`<th scope="row">Signal word</th>`, `<th scope="row">NFPA 704: health</th>`,
+		`<th scope="row">Related sugars</th><td><a href="/w/Fructose"`)
+	for _, bad := range []string{">C</th>", ">H</th>", "Meltingptc", "Otherfunction"} {
+		if strings.Contains(html, bad) {
+			t.Errorf("%q in:\n%s", bad, html)
+		}
+	}
+}
+
+func TestDrugBox(t *testing.T) {
+	html := render(t, "{{Drugbox\n| Drug_name = Aspirin\n| ATC_prefix = A01\n| ATC_suffix = AD05\n| ATC_supplemental = {{ATC|B01|AC06}}\n| melting_point = 135\n| solubility = 3\n| sol_units = g/L\n| legal_AU = S6\n| legal_AU_comment = (pharmacy)\n| pregnancy_AU = C\n| CAS_number = 50-78-2\n| PubChem = 2244\n| C=9 | H=8 | O=4\n| elimination_half-life = 2–3 h\n}}").HTML
+	has(t, html, `<th scope="row">ATC code</th><td>A01AD05, B01AC06</td>`, `<th scope="row">Melting point</th><td>135&nbsp;°C</td>`,
+		`<th scope="row">Solubility in water</th><td>3&nbsp;g/L</td>`, `<th scope="row">Legal status (Australia)</th><td>S6 (pharmacy)</td>`,
+		`<th scope="row">Pregnancy category (Australia)</th>`, `C<sub>9</sub>H<sub>8</sub>O<sub>4</sub>`,
+		`<details class="infobox-more"><summary>Identifiers</summary><table class="infobox-ids"><tr><th scope="row">Cas number</th><td>50-78-2</td>`,
+		`<th scope="row">Elimination half-life</th>`)
+	for _, bad := range []string{"Atc suffix", "Legal au comment", "Sol units"} {
+		if strings.Contains(html, bad) {
+			t.Errorf("%q in:\n%s", bad, html)
+		}
+	}
+}
