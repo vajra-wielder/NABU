@@ -59,7 +59,7 @@ func (s *Server) serveArticle(w http.ResponseWriter, r *http.Request, b *library
 	if errors.Is(err, dump.ErrNotFound) {
 		// A category without a page of its own still has its articles.
 		if ns, name := site.SplitTitle(title); ns == dump.NSCategory && !source && categoryMembers(b, name) != nil {
-			http.Redirect(w, r, "/"+b.ID+"/members/"+wikiPath(name), http.StatusFound)
+			http.Redirect(w, r, membersURL(b, name), http.StatusFound)
 			return
 		}
 		s.missing(w, r, b, title)

@@ -55,10 +55,7 @@ func (s *Server) serveList(w http.ResponseWriter, r *http.Request, b *library.Bo
 		s.errorPage(w, r, http.StatusInternalServerError, "This list could not be read", err.Error())
 		return
 	}
-	items := make([]linkView, 0, len(docs))
-	for _, d := range docs {
-		items = append(items, linkView{Title: d.Title, URL: articleURL(b, d.Title)})
-	}
+	items := docLinks(b, docs)
 	page := func(o int) string {
 		return "?" + url.Values{"offset": {strconv.Itoa(o)}}.Encode()
 	}
@@ -87,10 +84,21 @@ func categoryMembers(b *library.Book, name string) map[string]interface{} {
 	if err != nil || total == 0 {
 		return nil
 	}
+	items := docLinks(b, docs)
+	return map[string]interface{}{"Items": items, "Total": total, "More": total > len(items),
+		"All": membersURL(b, name)}
+}
+
+// docLinks are links to the articles of a list.
+func docLinks(b *library.Book, docs []fulltext.Doc) []linkView {
 	items := make([]linkView, 0, len(docs))
 	for _, d := range docs {
 		items = append(items, linkView{Title: d.Title, URL: articleURL(b, d.Title)})
 	}
-	return map[string]interface{}{"Items": items, "Total": total, "More": total > len(items),
-		"All": "/" + b.ID + "/members/" + wikiPath(name)}
+	return items
+}
+
+// membersURL is the page listing the articles of category name.
+func membersURL(b *library.Book, name string) string {
+	return "/" + b.ID + "/members/" + wikiPath(name)
 }
