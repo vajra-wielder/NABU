@@ -188,8 +188,6 @@ func newLayout(m Meta) *layout {
 	return l
 }
 
-func (l *layout) pieceSum(i int) int64     { return l.sumsAt + 4*int64(i) }
-func (l *layout) repairSum(g, j int) int64 { return l.sumsAt + 4*int64(l.Pieces+g*l.M+j) }
 func (l *layout) repair(g, j int) int64 {
 	return l.repairAt + int64(g*l.M+j)*int64(l.Shard)
 }
