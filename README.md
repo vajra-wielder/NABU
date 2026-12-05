@@ -290,15 +290,20 @@ Every push is tested on Windows, Linux and Raspberry Pi (ARM, in an emulator), a
 built for every system. Pushing a tag such as `v1.0.0` publishes a release with the
 drive as a zip.
 
-**Developing:**
+**Developing.** Nobody using NABU needs Go: the drive carries ready-made programs. To run
+NABU from the source code, no Go needs installing either: `scripts\nabu.bat` (Windows,
+with Git for Windows) or `scripts/nabu.sh` builds and runs it with the Go pinned in
+`requisites/`, fetching that once if it is missing:
 
-```bash
-go test ./...
+```bat
+scripts\nabu.bat protect
 ```
 
-```bash
-go run ./cmd/nabu --library testdata --offline
+```bat
+scripts\nabu.bat prepare --full-text --rebuild
 ```
+
+With Go of your own: `go test ./...`, and `go run ./cmd/nabu --library testdata --offline`.
 
 Run from the source, NABU keeps its data in a test folder rather than a drive: a folder
 named like `NABU-test` beside the checkout, or `Nabu Test system/` inside it (ignored by
