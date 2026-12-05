@@ -166,27 +166,27 @@ func (ix *Index) load() error {
 
 // places reads the articles' locations, once.
 func (ix *Index) places() *placeGrid {
-	ix.geoOnce.Do(func() {
-		r := bufio.NewReader(io.NewSectionReader(ix.f, ix.geoOff, ix.geoEnd-ix.geoOff))
-		n, err := binary.ReadUvarint(r)
-		if err != nil {
-			return
-		}
-		geo := make([]geoRec, 0, n)
-		var g [12]byte
-		for i := uint64(0); i < n; i++ {
-			if _, err := io.ReadFull(r, g[:]); err != nil {
-				return
-			}
-			geo = append(geo, geoRec{binary.LittleEndian.Uint32(g[0:]),
-				math.Float32frombits(binary.LittleEndian.Uint32(g[4:])), math.Float32frombits(binary.LittleEndian.Uint32(g[8:]))})
-		}
-		ix.geo = newPlaceGrid(geo)
-	})
-	if ix.geo == nil {
-		return newPlaceGrid(nil)
-	}
+	ix.geoOnce.Do(func() { ix.geo = newPlaceGrid(ix.readPlaces()) })
 	return ix.geo
+}
+
+// readPlaces reads the articles' locations: none when they cannot be read.
+func (ix *Index) readPlaces() []geoRec {
+	r := bufio.NewReader(io.NewSectionReader(ix.f, ix.geoOff, ix.geoEnd-ix.geoOff))
+	n, err := binary.ReadUvarint(r)
+	if err != nil {
+		return nil
+	}
+	geo := make([]geoRec, 0, n)
+	var g [12]byte
+	for i := uint64(0); i < n; i++ {
+		if _, err := io.ReadFull(r, g[:]); err != nil {
+			return nil
+		}
+		geo = append(geo, geoRec{binary.LittleEndian.Uint32(g[0:]),
+			math.Float32frombits(binary.LittleEndian.Uint32(g[4:])), math.Float32frombits(binary.LittleEndian.Uint32(g[8:]))})
+	}
+	return geo
 }
 
 // stale tells an index that is cut short or garbled (ErrStale: it goes)
@@ -442,12 +442,14 @@ func (ix *Index) Nearby(lat, lon float64, limit int, skipTitle string) ([]Place,
 	return out, nil
 }
 
+// earthKm is the Earth's mean radius.
+const earthKm = 6371.0
+
 func haversine(lat1, lon1, lat2, lon2 float64) float64 {
-	const r = 6371.0
 	p1, p2 := lat1*math.Pi/180, lat2*math.Pi/180
 	dp, dl := (lat2-lat1)*math.Pi/180, (lon2-lon1)*math.Pi/180
 	a := math.Sin(dp/2)*math.Sin(dp/2) + math.Cos(p1)*math.Cos(p2)*math.Sin(dl/2)*math.Sin(dl/2)
-	return 2 * r * math.Asin(math.Min(1, math.Sqrt(a)))
+	return 2 * earthKm * math.Asin(math.Min(1, math.Sqrt(a)))
 }
 
 // Snippet returns HTML: about width characters of text around the first

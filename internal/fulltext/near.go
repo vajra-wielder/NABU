@@ -30,11 +30,16 @@ func cellOf(lat, lon float64) (int, int) {
 	} else if row >= gridRows {
 		row = gridRows - 1
 	}
-	col %= gridCols
-	if col < 0 {
-		col += gridCols
+	return row, wrapCol(col)
+}
+
+// wrapCol is column c around the globe: east of 180° is -180° again.
+func wrapCol(c int) int {
+	c %= gridCols
+	if c < 0 {
+		c += gridCols
 	}
-	return row, col
+	return c
 }
 
 func newPlaceGrid(geo []geoRec) *placeGrid {
@@ -81,11 +86,7 @@ func (g *placeGrid) nearest(lat, lon float64, k int) []near {
 		if r < 0 || r >= gridRows {
 			return
 		}
-		c %= gridCols
-		if c < 0 {
-			c += gridCols
-		}
-		i := r*gridCols + c
+		i := r*gridCols + wrapCol(c)
 		for _, p := range g.recs[g.start[i]:g.start[i+1]] {
 			add(p)
 		}
@@ -111,10 +112,10 @@ func (g *placeGrid) nearest(lat, lon float64, k int) []near {
 		// Every place not yet looked at is at least r cells away: r half
 		// degrees of latitude, or of longitude at a latitude no higher
 		// than the band reached.
-		latKm := float64(r) * cellDeg * math.Pi / 180 * 6371
+		latKm := float64(r) * cellDeg * math.Pi / 180 * earthKm
 		phi := math.Min(90, math.Abs(lat)+float64(r+1)*cellDeg) * math.Pi / 180
 		dl := math.Min(180, float64(r)*cellDeg) * math.Pi / 180
-		lonKm := 2 * 6371 * math.Asin(math.Min(1, math.Cos(phi)*math.Sin(dl/2)))
+		lonKm := 2 * earthKm * math.Asin(math.Min(1, math.Cos(phi)*math.Sin(dl/2)))
 		if best[k-1].km <= math.Min(latKm, lonKm) {
 			return best
 		}
