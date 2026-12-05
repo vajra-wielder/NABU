@@ -306,8 +306,10 @@ on Windows) runs every test on that real data and writes the results to
 
 - **Templates are approximated.** Wikipedia's templates run on Wikimedia's servers, so
   NABU has its own versions of the ones readers need: infoboxes, citations, dates,
-  units, coordinates and more. Rare ones are shown plainly or left out, navigation
-  boxes are not shown, and maths appears as its TeX source.
+  units, coordinates and more. Rare ones are shown plainly or left out.
+- **Formulas** are turned into MathML, which browsers display: 99.7% of the formulas
+  of English Wikipedia's articles (sampled), chemistry (H₂O, reactions) included. The
+  rest show their TeX source. Very old browsers (Internet Explorer) show them plainly.
 - **What links here** counts links written in articles. It leaves out links made by
   templates and links through another name of the article (a redirect). Category pages
   list articles, not subcategories.

@@ -65,7 +65,22 @@ func (r *renderer) tagOutput(name, attrs, content string, self bool) string {
 	case "math", "chem", "ce":
 		tex := strings.TrimSpace(content)
 		cls := "math"
-		if strings.Contains(attrs, "block") {
+		block := strings.Contains(attrs, "block")
+		if name == "math" {
+			if m, ok := TexToMathML(tex, block); ok {
+				if block {
+					return r.blockPH(`<div class="math-block">` + m + "</div>")
+				}
+				return r.inlinePH(m)
+			}
+		} else if m, ok := ChemToMathML(tex, block); ok {
+			// chemistry: "CO2 + H2O -> H2CO3"
+			if block {
+				return r.blockPH(`<div class="math-block">` + m + "</div>")
+			}
+			return r.inlinePH(m)
+		}
+		if block {
 			return r.blockPH(`<div class="math-block"><code class="` + cls + `">` + escText(tex) + "</code></div>")
 		}
 		return r.inlinePH(`<code class="` + cls + `" title="TeX">` + escText(tex) + "</code>")

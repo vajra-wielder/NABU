@@ -198,3 +198,12 @@ cite.citation { font-style: normal; }
 .book-toc ol { list-style: decimal; padding-inline-start: 1.6em; margin: .3em 0 0; }
 .chapter { border-top: 3px double var(--line-strong); margin-top: 2.5em; padding-top: .5em; }
 @media print { .chapter { break-before: page; border: 0; } .book-toc { break-after: page; } .tagline .btn { display: none; } }
+
+/* Formulas: <math> TeX turned into MathML */
+math { font-family: "Cambria Math", "STIX Two Math", "Latin Modern Math", "Libertinus Math", math; font-size: 1.05em; }
+.math-block { text-align: center; margin: .6em 0; overflow-x: auto; overflow-y: hidden; }
+.math-block math { display: inline-block; }
+math .tex-rm mi, math .tex-rm mi { font-style: normal; text-transform: none; }
+math .tex-bf, math .tex-bf mi, math .tex-bf mn { font-weight: bold; }
+math .tex-sf mi, math .tex-sf mn { font-family: sans-serif; font-style: normal; text-transform: none; }
+math .tex-tt mi, math .tex-tt mn { font-family: monospace; font-style: normal; text-transform: none; }
