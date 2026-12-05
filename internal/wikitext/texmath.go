@@ -40,12 +40,12 @@ type texParser struct {
 
 // What ends a row.
 const (
-	endNone  = iota // the end of the formula
-	endGroup        // }
-	endRight        // \right
-	endCell         // & or \\ or \end
-	endOpt          // ]
-	endSwitch       // } or the end, not taken: what \rm and \bf apply to
+	endNone   = iota // the end of the formula
+	endGroup         // }
+	endRight         // \right
+	endCell          // & or \\ or \end
+	endOpt           // ]
+	endSwitch        // } or the end, not taken: what \rm and \bf apply to
 )
 
 func (p *texParser) skipSpace() {
