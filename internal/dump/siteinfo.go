@@ -193,12 +193,17 @@ func Project(db string) string {
 // LangOf is the language code of a database name: "en" for "enwiki" and
 // "enwiktionary", "simple" for "simplewiki", "zh-yue" for "zh_yuewiki".
 func LangOf(db string) string {
+	l, _ := langOf(db)
+	return l
+}
+
+func langOf(db string) (string, bool) {
 	for _, suf := range projects {
 		if strings.HasSuffix(db, suf) {
-			return strings.ReplaceAll(strings.TrimSuffix(db, suf), "_", "-")
+			return strings.ReplaceAll(strings.TrimSuffix(db, suf), "_", "-"), true
 		}
 	}
-	return db
+	return db, false
 }
 
 // Tagline is what the wiki says it is under each page's title.
@@ -223,16 +228,14 @@ func (si *Siteinfo) Tagline() string {
 }
 
 func langFromDB(db string) string {
-	for _, suf := range projects {
-		if strings.HasSuffix(db, suf) {
-			l := strings.ReplaceAll(strings.TrimSuffix(db, suf), "_", "-")
-			if l == "be-x-old" {
-				return "be-tarask"
-			}
-			return l
-		}
+	l, ok := langOf(db)
+	switch {
+	case !ok:
+		return "en"
+	case l == "be-x-old":
+		return "be-tarask"
 	}
-	return "en"
+	return l
 }
 
 // Host is the wiki's web address, e.g. "de.wikipedia.org".
