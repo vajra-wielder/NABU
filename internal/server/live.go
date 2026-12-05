@@ -184,13 +184,7 @@ func (s *Server) refreshFromWeb(slug string) (int, int, error) {
 				failed++
 				continue
 			}
-			html, it, files, err := s.savedCopy(b, p, c.Name, true)
-			if err == nil {
-				// kept under the title it was collected as
-				it.Title = t
-				_, err = s.collections.Add(slug, it, html, []byte(p.Text), files)
-			}
-			if err != nil {
+			if err := s.saveLive(slug, c.Name, b, t, p); err != nil {
 				failed++
 				continue
 			}
@@ -201,4 +195,16 @@ func (s *Server) refreshFromWeb(slug string) (int, int, error) {
 		return 0, failed, fmt.Errorf("nothing could be fetched: %v", firstErr)
 	}
 	return done, failed, nil
+}
+
+// saveLive saves page p, fetched from the web, into collection slug
+// (named name), under the title it was collected as.
+func (s *Server) saveLive(slug, name string, b *library.Book, title string, p *dump.Page) error {
+	html, it, files, err := s.savedCopy(b, p, name, true)
+	if err != nil {
+		return err
+	}
+	it.Title = title
+	_, err = s.collections.Add(slug, it, html, []byte(p.Text), files)
+	return err
 }
