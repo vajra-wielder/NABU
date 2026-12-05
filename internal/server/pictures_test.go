@@ -163,7 +163,6 @@ func TestWholeWikiPictures(t *testing.T) {
 		t.Error("pictures downloaded twice")
 	}
 	// Another language's download finds the shared pictures already there.
-	n = atomic.LoadInt32(downloads)
 	if err := s.Lib.StartPictures("fawiki", pictures.All); err != nil {
 		t.Fatal(err)
 	}
