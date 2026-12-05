@@ -48,7 +48,7 @@ func init() {
 		if use == "" {
 			use = "other uses"
 		}
-		pages := wikiLinks(c.pos[min(1, len(c.pos)):])
+		pages := wikiLinks(c.rest())
 		if len(pages) == 0 {
 			pages = []string{disamb(r)}
 		}
@@ -78,7 +78,7 @@ func init() {
 		// {{Section link|Page|Section}}: Page § Section
 		page := c.arg(0)
 		var out []string
-		for _, sec := range c.pos[min(1, len(c.pos)):] {
+		for _, sec := range c.rest() {
 			if sec == "" {
 				continue
 			}
@@ -116,7 +116,7 @@ func init() {
 	}
 	reg(func(r *renderer, c *call) string {
 		// {{Ship|HMS|Victory|...}}
-		return ship(c.arg(0))(r, &call{pos: c.pos[min(1, len(c.pos)):], named: c.named})
+		return ship(c.arg(0))(r, &call{pos: c.rest(), named: c.named})
 	}, "ship", "warship")
 	reg(func(r *renderer, c *call) string {
 		// {{Bibleverse|John|3:16|KJV}} or {{Bibleverse|1|John|3:16}}
@@ -130,11 +130,9 @@ func init() {
 	// Words in a sentence.
 	reg(func(r *renderer, c *call) string { return "“" + c.arg(0) + "”" }, "gloss")
 	reg(func(r *renderer, c *call) string {
-		var ws []string
-		for _, a := range c.pos {
-			if a != "" {
-				ws = append(ws, "'"+a+"'")
-			}
+		ws := nonEmpty(c.pos)
+		for i, w := range ws {
+			ws[i] = "'" + w + "'"
 		}
 		return "<abbr title=\"literally\">lit.</abbr> " + strings.Join(ws, " or ")
 	}, "lit", "literally", "literal translation")
@@ -154,11 +152,9 @@ func init() {
 		return "''" + w + "''"
 	}, "wikt-lang")
 	reg(func(r *renderer, c *call) string {
-		var names []string
-		for _, code := range c.pos {
-			if code != "" {
-				names = append(names, wtLangName(strings.ToLower(code)))
-			}
+		names := nonEmpty(c.pos)
+		for i, code := range names {
+			names[i] = wtLangName(strings.ToLower(code))
 		}
 		if len(names) == 0 {
 			return ""

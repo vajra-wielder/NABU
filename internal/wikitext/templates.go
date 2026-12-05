@@ -24,6 +24,9 @@ func (c *call) arg(i int) string {
 	return ""
 }
 
+// rest is the positional parameters after the first.
+func (c *call) rest() []string { return c.pos[min(1, len(c.pos)):] }
+
 // get returns the first non-empty named parameter among keys.
 func (c *call) get(keys ...string) string {
 	for _, k := range keys {
