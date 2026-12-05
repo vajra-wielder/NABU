@@ -234,7 +234,7 @@ func init() {
 		if g == "" {
 			g = "Translations"
 		}
-		return r.blockPH(`<p class="wt-trans"><b>` + escapeText(g) + `</b></p>`)
+		return r.blockPH(`<p class="wt-trans"><b>` + escText(g) + `</b></p>`)
 	}, "trans-top", "checktrans-top", "trans-top-also", "checktrans")
 	wt(func(r *renderer, c *call) string {
 		return "See the translations at " + wtLink("en", c.arg(0), "") + "."
@@ -523,10 +523,6 @@ func wtQuote(r *renderer, c *call) string {
 		s += "“" + passage + "”"
 	}
 	return s
-}
-
-func escapeText(s string) string {
-	return strings.NewReplacer("&", "&amp;", "<", "&lt;", ">", "&gt;").Replace(s)
 }
 
 // wtLangs: the English names of Wiktionary's language codes most often

@@ -13,9 +13,6 @@ var colorRe = regexp.MustCompile(`^#?[0-9A-Za-z]{1,20}$`)
 
 func init() {
 	// Hatnotes: what else a title may mean.
-	hatDiv := func(r *renderer, s string) string {
-		return r.blockPH(`<div class="hatnote">` + r.inline(s) + "</div>")
-	}
 	disamb := func(r *renderer) string { return "[[" + r.ctx.Title + " (disambiguation)]]" }
 	reg(func(r *renderer, c *call) string {
 		// {{Redirect|Foo|use|Page|use2|Page2}}
@@ -24,7 +21,7 @@ func init() {
 		}
 		s := `"` + c.arg(0) + `" redirects here.`
 		if len(c.pos) <= 1 {
-			return hatDiv(r, s+" For other uses, see [["+c.arg(0)+" (disambiguation)]].")
+			return hatnote(r, s+" For other uses, see [["+c.arg(0)+" (disambiguation)]].")
 		}
 		for i := 1; i < len(c.pos); i += 2 {
 			use, page := c.arg(i), c.arg(i+1)
@@ -36,14 +33,14 @@ func init() {
 			}
 			s += " For " + use + ", see [[" + page + "]]."
 		}
-		return hatDiv(r, s)
+		return hatnote(r, s)
 	}, "redirect", "redirect-distinguish")
 	reg(func(r *renderer, c *call) string {
 		page := disamb(r)
 		if c.arg(0) != "" {
 			page = "[[" + c.arg(0) + "]]"
 		}
-		return hatDiv(r, "For other uses, see "+page+".")
+		return hatnote(r, "For other uses, see "+page+".")
 	}, "other uses", "otheruses", "other uses of")
 	reg(func(r *renderer, c *call) string {
 		// {{For|use|Page1|Page2}}
@@ -51,30 +48,20 @@ func init() {
 		if use == "" {
 			use = "other uses"
 		}
-		var pages []string
-		for _, p := range c.pos[min(1, len(c.pos)):] {
-			if p != "" {
-				pages = append(pages, "[["+p+"]]")
-			}
-		}
+		pages := wikiLinks(c.pos[min(1, len(c.pos)):])
 		if len(pages) == 0 {
 			pages = []string{disamb(r)}
 		}
-		return hatDiv(r, "For "+use+", see "+joinAnd(pages)+".")
+		return hatnote(r, "For "+use+", see "+joinAnd(pages)+".")
 	}, "for")
-	reg(func(r *renderer, c *call) string { return hatDiv(r, c.arg(0)) }, "hatnote", "rellink")
+	reg(func(r *renderer, c *call) string { return hatnote(r, c.arg(0)) }, "hatnote", "rellink")
 	reg(func(r *renderer, c *call) string { return c.arg(0) }, "hatnote group")
 	reg(func(r *renderer, c *call) string {
-		var links []string
-		for _, p := range c.pos {
-			if p != "" {
-				links = append(links, "[["+p+"]]")
-			}
-		}
+		links := wikiLinks(c.pos)
 		if len(links) == 0 {
 			links = []string{"[[List of " + strings.ToLower(r.ctx.Title[:min(1, len(r.ctx.Title))]) + r.ctx.Title[min(1, len(r.ctx.Title)):] + "]]"}
 		}
-		return hatDiv(r, "Main list: "+joinAnd(links))
+		return hatnote(r, "Main list: "+joinAnd(links))
 	}, "main list")
 
 	// Links with more to them.
