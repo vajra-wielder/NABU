@@ -2,6 +2,7 @@ package pictures
 
 import (
 	"context"
+	"strconv"
 
 	"github.com/vajra-wielder/nabu/internal/dump"
 	"github.com/vajra-wielder/nabu/internal/wikitext"
@@ -14,20 +15,10 @@ import (
 func runFirst(ctx context.Context, j *Job, rd *dump.Reader, st Stores, f *Fetcher, host string, busy Busy, full func() bool, report func(Progress), save func()) error {
 	site := rd.Site()
 	load := func(title string) *dump.Page {
-		e, _, err := rd.Index.Find(title)
-		if err != nil {
-			return nil
+		if p, err := rd.LookupFollow(title); err == nil && p.Redirect == "" {
+			return p
 		}
-		p, err := rd.Load(e)
-		if err == nil && p.Redirect != "" {
-			if e, _, err = rd.Index.Find(p.Redirect); err == nil {
-				p, err = rd.Load(e)
-			}
-		}
-		if err != nil || p.Redirect != "" {
-			return nil
-		}
-		return p
+		return nil
 	}
 	var names []string
 	seen := map[string]bool{}
@@ -56,7 +47,7 @@ func runFirst(ctx context.Context, j *Job, rd *dump.Reader, st Stores, f *Fetche
 	}
 	say := func(done, total int) {
 		report(Progress{Job: *j, Waiting: "first the Essentials and the articles they link to (" +
-			itoa(done) + " of " + itoa(total) + " articles)"})
+			strconv.Itoa(done) + " of " + strconv.Itoa(total) + " articles)"})
 	}
 	done, total := len(j.First), len(j.First)
 	for _, t := range linked {
@@ -102,18 +93,4 @@ func runFirst(ctx context.Context, j *Job, rd *dump.Reader, st Stores, f *Fetche
 		}
 	}
 	return keep()
-}
-
-func itoa(n int) string {
-	if n == 0 {
-		return "0"
-	}
-	var b [20]byte
-	i := len(b)
-	for n > 0 {
-		i--
-		b[i] = byte('0' + n%10)
-		n /= 10
-	}
-	return string(b[i:])
 }

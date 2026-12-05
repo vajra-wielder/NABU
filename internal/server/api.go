@@ -210,7 +210,7 @@ func (s *Server) serveAPI(w http.ResponseWriter, r *http.Request) {
 		on := body.Saved == nil || *body.Saved
 		ex := ""
 		if on {
-			if page, e := s.loadFollow(b, body.Title); e == nil {
+			if page, e := b.Reader().LookupFollow(body.Title); e == nil {
 				ex = extract(s.renderPage(b, page).HTML, 220)
 			}
 		}

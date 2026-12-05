@@ -190,7 +190,7 @@ func (s *Server) servePageData(w http.ResponseWriter, r *http.Request) {
 		http.NotFound(w, r)
 		return
 	}
-	page, err := s.loadFollow(b, title)
+	page, err := b.Reader().LookupFollow(title)
 	if err != nil {
 		http.NotFound(w, r)
 		return

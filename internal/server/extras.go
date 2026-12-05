@@ -103,7 +103,7 @@ func (s *Server) servePreview(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, p)
 		return
 	}
-	page, err := s.loadFollow(b, title)
+	page, err := b.Reader().LookupFollow(title)
 	if err != nil {
 		http.NotFound(w, r)
 		return
