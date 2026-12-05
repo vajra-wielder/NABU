@@ -294,6 +294,12 @@ func (r *renderer) fallback(c *call) string {
 	if v, ok := r.magic(c.raw); ok {
 		return v
 	}
+	if c.block {
+		// a navigation box kept in the dump ({{Solar System}})
+		if out, ok := r.fromTemplatePage(c); ok {
+			return out
+		}
+	}
 	switch {
 	case isInfobox(n):
 		return r.infobox(c)
@@ -301,11 +307,13 @@ func (r *renderer) fallback(c *call) string {
 		return r.inlinePH(r.cite(c))
 	case strings.HasPrefix(n, "lang-") || strings.HasPrefix(n, "ipa-") || strings.HasPrefix(n, "transl-"):
 		return langText(c)
+	case strings.HasPrefix(n, "navbox") && n != "navboxes":
+		return navbox(r, c) // {{Navbox musical artist}}, {{Navbox with ...}}
 	case strings.HasSuffix(n, "stub") || strings.Contains(n, "navbox") || strings.Contains(n, "sidebar") ||
 		strings.HasPrefix(n, "portal") || strings.HasPrefix(n, "pp-") || strings.HasPrefix(n, "use "):
 		return ""
 	case c.block:
-		return "" // banners, navigation, maintenance notices
+		return "" // banners, maintenance notices
 	case len(c.pos) == 1 && len(c.named) == 0:
 		// Unknown inline wrapper such as {{nowrap|text}}: keep the text.
 		return c.pos[0]

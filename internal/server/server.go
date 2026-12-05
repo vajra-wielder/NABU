@@ -39,6 +39,8 @@ type Server struct {
 	// WiFi shares NABU with devices on the same Wi-Fi (nil: not here).
 	WiFi WiFi
 
+	tpl templatePages // navigation boxes read from the dumps
+
 	settingsMu  sync.Mutex
 	reads       *readerStore
 	collections *collect.Store

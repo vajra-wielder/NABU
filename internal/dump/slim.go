@@ -11,6 +11,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"regexp"
 	"runtime"
 	"sort"
 	"strconv"
@@ -886,7 +887,7 @@ func slimStream(j slimJob) slimOut {
 		page := plain[start:end]
 		out.pages++
 		ns, id := pageNSAndID(page)
-		if KeptBySlim(j.db, ns) {
+		if KeptBySlim(j.db, ns) || ns == NSTemplate && isNavboxPage(page) {
 			if text.Len() > 0 && text.Len()+len(page) > j.bundle {
 				closeBundle()
 			}
@@ -927,4 +928,25 @@ func pageNSAndID(page []byte) (int, uint64) {
 		}
 	}
 	return ns, id
+}
+
+// Navigation boxes ({{Navbox}}, the related articles at the end of an
+// article) are the templates a slim dump keeps: about 17% of English's
+// templates, 95 MB. The page's XML is escaped: <noinclude> is
+// &lt;noinclude&gt;.
+var (
+	navboxPageRe    = regexp.MustCompile(`(?i)\{\{\s*navbox`)
+	noincludePageRe = regexp.MustCompile(`(?is)&lt;noinclude&gt;.*?(&lt;/noinclude&gt;|$)`)
+)
+
+func isNavboxPage(page []byte) bool {
+	i := bytes.Index(page, []byte("<text"))
+	if i < 0 {
+		return false
+	}
+	t := page[i:]
+	if len(t) > 4000 {
+		t = t[:4000]
+	}
+	return navboxPageRe.Match(noincludePageRe.ReplaceAll(t, nil))
 }

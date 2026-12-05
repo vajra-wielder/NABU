@@ -1,6 +1,9 @@
 package wikitext
 
-import "testing"
+import (
+	"strings"
+	"testing"
+)
 
 func TestMoreTemplates(t *testing.T) {
 	for _, c := range []struct{ src, want string }{
@@ -35,4 +38,40 @@ func TestMoreTemplates(t *testing.T) {
 	}
 	// In a table: nominated.
 	has(t, render(t, "{|\n|-\n| 2001 || Film || {{nom}}\n|}").HTML, "Nominated")
+}
+
+func TestNavboxFromTemplatePage(t *testing.T) {
+	pages := map[string]string{
+		"Planets": `{{Navbox
+| name  = Planets
+| state = {{{state|autocollapse}}}
+| title = [[Planet]]s of the [[Solar System]]
+| group1 = Inner
+| list1  =
+* [[Mercury (planet)|Mercury]]
+* [[Venus]]
+| group2 = Outer
+| list2  = [[Jupiter]] • [[Saturn]]
+}}<noinclude>{{Documentation}}[[Category:Navboxes]]</noinclude>`,
+		"Not a box": `{| class="wikitable"
+|}`,
+	}
+	ctx := &Context{Title: "Earth", Site: site(t),
+		PageURL:  func(s string) string { return "/w/" + s },
+		ImageURL: func(string, int) string { return "" },
+		Template: func(name string) (string, bool) { s, ok := pages[name]; return s, ok }}
+	html := Render("Earth is a planet.\n\n{{Planets}}\n{{Not a box}}\n{{Missing box}}", ctx).HTML
+	has(t, html, `<details class="navbox"><summary><a href="/w/Planet"`, `Solar System</a></summary>`,
+		`<th scope="row">Inner</th><td><a href="/w/Mercury (planet)" title="Mercury (planet)">Mercury</a> · <a href="/w/Venus"`,
+		`<th scope="row">Outer</th>`)
+	for _, bad := range []string{"wikitable", "Documentation", "Category:Navboxes", "autocollapse"} {
+		if strings.Contains(html, bad) {
+			t.Errorf("%q in:\n%s", bad, html)
+		}
+	}
+	// Without the template pages (an older dump): left out, as before.
+	ctx.Template = nil
+	if html := Render("{{Planets}}", ctx).HTML; strings.Contains(html, "navbox") {
+		t.Errorf("navbox from nothing: %s", html)
+	}
 }

@@ -72,6 +72,7 @@ func (s *Server) savedCopy(b *library.Book, page *dump.Page, collection string, 
 		Site:     site,
 		PageURL:  func(t string) string { return articleURL(b, t) },
 		ImageURL: func(file string, width int) string { return imageURL(db, file) },
+		Template: s.templateFunc(b),
 	})
 	// Pictures go into the copy's own folder, from the drive or (online)
 	// from Wikimedia, so the copy shows them offline anywhere. One that

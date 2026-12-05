@@ -297,3 +297,15 @@ func manyStreams(t *testing.T, n int) *Files {
 	os.WriteFile(name+"-index.txt.bz2", bzip2w.Compress(index.Bytes()), 0o644)
 	return scanOne(t, dir, "testwiki")
 }
+
+func TestSlimKeepsNavboxes(t *testing.T) {
+	nav := []byte(`<page><title>Template:Solar System</title><ns>10</ns><id>5</id><revision><text xml:space="preserve">{{Navbox
+| title = [[Solar System]]
+| list1 = [[Sun]] • [[Earth]]
+}}&lt;noinclude&gt;{{documentation}}&lt;/noinclude&gt;</text></revision></page>`)
+	doc := []byte(`<page><title>Template:Infobox x</title><ns>10</ns><id>6</id><revision><text xml:space="preserve">{| class="infobox"
+|}&lt;noinclude&gt;Use with {{Navbox}} below.&lt;/noinclude&gt;</text></revision></page>`)
+	if !isNavboxPage(nav) || isNavboxPage(doc) {
+		t.Fatalf("navbox %v, other %v", isNavboxPage(nav), isNavboxPage(doc))
+	}
+}

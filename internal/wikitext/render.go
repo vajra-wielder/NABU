@@ -27,6 +27,10 @@ type Context struct {
 	PageURL  func(title string) string           // URL of another page on this wiki
 	ImageURL func(file string, width int) string // "" to show no pictures
 	Now      time.Time
+	// Template, when set, gives the wikitext of a template page (its
+	// name without the namespace): navigation boxes are kept in the dump
+	// and shown from it.
+	Template func(name string) (string, bool)
 }
 
 // Heading is an entry of the table of contents.

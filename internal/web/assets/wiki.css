@@ -207,3 +207,17 @@ math .tex-rm mi, math .tex-rm mi { font-style: normal; text-transform: none; }
 math .tex-bf, math .tex-bf mi, math .tex-bf mn { font-weight: bold; }
 math .tex-sf mi, math .tex-sf mn { font-family: sans-serif; font-style: normal; text-transform: none; }
 math .tex-tt mi, math .tex-tt mn { font-family: monospace; font-style: normal; text-transform: none; }
+
+/* Navigation boxes: related articles in groups, closed until opened */
+.navbox { clear: both; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); margin: 1em 0 .5em; font-size: 88%; }
+.navbox > summary { cursor: pointer; padding: 7px 12px; font-weight: 600; text-align: center; list-style-position: inside; }
+.navbox[open] > summary { border-bottom: 1px solid var(--line); }
+.navbox-inner { padding: 6px 8px; }
+.navbox-inner .navbox { margin: .4em 0; }
+.navbox-table { width: 100%; border-collapse: collapse; }
+.navbox-table th { text-align: right; vertical-align: top; white-space: nowrap; padding: 5px 10px; background: var(--surface-2); width: 1%; font-weight: 600; }
+.navbox-table td { padding: 5px 10px; border-top: 1px solid var(--line); line-height: 1.7; }
+.navbox-table tr:first-child td { border-top: 0; }
+.navbox-table td .navbox-table th { background: transparent; }
+@media (max-width: 640px) { .navbox-table th { white-space: normal; width: auto; } }
+@media print { .navbox { display: none; } }

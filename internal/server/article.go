@@ -162,9 +162,10 @@ func (s *Server) serveArticle(w http.ResponseWriter, r *http.Request, b *library
 func (s *Server) renderPage(b *library.Book, page *dump.Page) *wikitext.Output {
 	site := b.Site()
 	ctx := &wikitext.Context{
-		Title:   page.Title,
-		Site:    site,
-		PageURL: func(t string) string { return articleURL(b, t) },
+		Title:    page.Title,
+		Site:     site,
+		PageURL:  func(t string) string { return articleURL(b, t) },
+		Template: s.templateFunc(b),
 	}
 	if s.imagesFor(b, s.settings()) {
 		db := b.Files.DB

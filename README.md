@@ -59,6 +59,10 @@ can be pulled out at any time, even while NABU is running (see
   offers to build it.
 - **What links here** on every article, and category pages that list their
   articles (these need search inside articles).
+- **Related articles**: the navigation boxes at the end of articles (the planets,
+  the vitamins, a band's albums), closed until opened. They come with dumps downloaded
+  from December 2026 on (about 0.4% more room); a drive set up before shows them after
+  its next update.
 - A contents sidebar, link previews on hover, Day and Night themes, and adjustable
   text size and width (the **Aa** button).
 - **Places**: articles with coordinates show an offline world map and the nearest
