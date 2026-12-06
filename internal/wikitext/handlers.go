@@ -88,11 +88,7 @@ func init() {
 	}, "math", "bigmath")
 	reg(func(r *renderer, c *call) string {
 		// {{tmath|1=TeX}}: like <math>
-		tex := strings.TrimSpace(c.arg(0))
-		if m, ok := TexToMathML(tex, false); ok {
-			return r.inlinePH(m)
-		}
-		return r.inlinePH(`<code class="math" title="TeX">` + escText(tex) + "</code>")
+		return r.formula(TexToMathML, strings.TrimSpace(c.arg(0)), false)
 	}, "tmath")
 	reg(func(r *renderer, c *call) string {
 		return r.inlinePH(`<abbr title="` + escAttr(stripTags(r.inline(c.arg(1)))) + `">` + r.inline(c.arg(0)) + "</abbr>")

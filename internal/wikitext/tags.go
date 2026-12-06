@@ -63,27 +63,11 @@ func (r *renderer) tagOutput(name, attrs, content string, self bool) string {
 		}
 		return r.blockPH(`<pre class="code">` + escText(strings.Trim(content, "\n")) + "</pre>")
 	case "math", "chem", "ce":
-		tex := strings.TrimSpace(content)
-		cls := "math"
-		block := strings.Contains(attrs, "block")
-		if name == "math" {
-			if m, ok := TexToMathML(tex, block); ok {
-				if block {
-					return r.blockPH(`<div class="math-block">` + m + "</div>")
-				}
-				return r.inlinePH(m)
-			}
-		} else if m, ok := ChemToMathML(tex, block); ok {
-			// chemistry: "CO2 + H2O -> H2CO3"
-			if block {
-				return r.blockPH(`<div class="math-block">` + m + "</div>")
-			}
-			return r.inlinePH(m)
+		convert := TexToMathML
+		if name != "math" {
+			convert = ChemToMathML // chemistry: "CO2 + H2O -> H2CO3"
 		}
-		if block {
-			return r.blockPH(`<div class="math-block"><code class="` + cls + `">` + escText(tex) + "</code></div>")
-		}
-		return r.inlinePH(`<code class="` + cls + `" title="TeX">` + escText(tex) + "</code>")
+		return r.formula(convert, strings.TrimSpace(content), strings.Contains(attrs, "block"))
 	case "hiero":
 		return r.inlinePH(`<code class="hiero">` + escText(content) + "</code>")
 	case "ref":
@@ -289,3 +273,18 @@ var closeRes = func() map[string]*regexp.Regexp {
 }()
 
 func closeTagRe(name string) *regexp.Regexp { return closeRes[name] }
+
+// formula shows a formula as MathML, or as its TeX when convert does not
+// understand it.
+func (r *renderer) formula(convert func(string, bool) (string, bool), tex string, block bool) string {
+	if m, ok := convert(tex, block); ok {
+		if block {
+			return r.blockPH(`<div class="math-block">` + m + "</div>")
+		}
+		return r.inlinePH(m)
+	}
+	if block {
+		return r.blockPH(`<div class="math-block"><code class="math">` + escText(tex) + "</code></div>")
+	}
+	return r.inlinePH(`<code class="math" title="TeX">` + escText(tex) + "</code>")
+}
