@@ -115,6 +115,11 @@ func prepareFullText(d *drive.Layout, f *dump.Files, rebuild bool) error {
 		return err
 	}
 	defer rd.Close()
+	// An hour of work: the computer kept awake, and (Windows) at full speed.
+	defer sysutil.KeepAwake()()
+	if sysutil.FullSpeedAsked {
+		fmt.Println("  Windows was asked not to slow this down while it runs (power throttling off).")
+	}
 	fmt.Printf("%s: reading the titles first...\n", f.Key())
 	titles := fulltext.ReadTitles(rd)
 	if est, ok := fulltext.Estimate(rd, 5*time.Second, titles); ok {

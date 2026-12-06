@@ -16,6 +16,7 @@ import (
 	"sort"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/vajra-wielder/nabu/internal/dump"
@@ -88,6 +89,8 @@ type Meta struct {
 	// writing: the rest), and Runs: how many runs were merged.
 	Phases map[string]float64 `json:"phases,omitempty"`
 	Runs   int                `json:"runs,omitempty"`
+	// RunBytes: the size of the runs written to the disk and read back.
+	RunBytes int64 `json:"run_bytes,omitempty"`
 	// HasLinks: built with every article's links and categories (Links:
 	// how many links, InCategories: how many places in categories).
 	HasLinks     bool  `json:"has_links,omitempty"`
@@ -343,13 +346,15 @@ func scanStream(rd *dump.Reader, site *dump.Siteinfo, s uint32, rules Rules, lan
 		TokenizeBreaks(wikitext.PlainText(withoutBoilerplate(p.Text, lang), site), add(1))
 		// Its links and categories, for "What links here" and the
 		// members of a category: once each, as terms no word can be.
-		wikitext.EachLink(p.Text, site, func(t string, cat bool) {
-			if cat {
-				counts[catMark+t] = 1
-			} else if t != p.Title && (!titles.known || titles.pages.hasHash(wordHash(t))) {
-				counts[linkMark+t] = 1
-			}
-		})
+		if keepLinks {
+			wikitext.EachLink(p.Text, site, func(t string, cat bool) {
+				if cat {
+					counts[catMark+t] = 1
+				} else if t != p.Title && (!titles.known || titles.pages.hasHash(wordHash(t))) {
+					counts[linkMark+t] = 1
+				}
+			})
+		}
 		d := docOut{stream: s, pageID: p.ID, title: p.Title, terms: make([]termTF, 0, len(counts))}
 		var tw []string
 		Tokenize(p.Title, func(w string) { tw = append(tw, w) })
@@ -453,6 +458,7 @@ type ftsBuilder struct {
 
 	// articles: the hash of every article's title (wordHash): links to
 	// anything else (an article not written, a redirect) are not kept.
+	runBytes       int64 // written to runs (atomic)
 	articles       []titleDoc
 	articlesSorted bool
 
@@ -539,7 +545,13 @@ func (b *ftsBuilder) flush() error {
 	b.mem = 0
 	done := make(chan error, 1)
 	b.flushing = done
-	go func() { done <- writeRun(name, batch) }()
+	go func() {
+		err := writeRun(name, batch)
+		if st, e := os.Stat(name); e == nil {
+			atomic.AddInt64(&b.runBytes, st.Size())
+		}
+		done <- err
+	}()
 	return nil
 }
 
@@ -876,7 +888,7 @@ func (b *ftsBuilder) write(path string, docsTmp *os.File, meta *Meta, start time
 
 	metaOff := pos
 	b.phases["writing"] = time.Since(restStart).Seconds()
-	meta.Phases, meta.Runs = b.phases, len(b.runs)
+	meta.Phases, meta.Runs, meta.RunBytes = b.phases, len(b.runs), atomic.LoadInt64(&b.runBytes)
 	meta.Seconds = time.Since(start).Seconds()
 	mj, _ := json.Marshal(meta)
 	write(mj)
@@ -1016,6 +1028,10 @@ func workerScan(rd *dump.Reader, scan func(wr *dump.Reader, s uint32, admitted m
 	}
 }
 
+// keepLinks: links and categories are kept (studies turn it off to
+// compare).
+var keepLinks = true
+
 // redirectTF is the weight of a word of a redirect's title.
 const redirectTF = 8
 
@@ -1109,29 +1125,41 @@ func (b *ftsBuilder) addRedirects(f *os.File, rules Rules, titles *titleSets, la
 // inOrder sorts a word's articles when the redirects added some out of
 // order, an article met twice counted once (its weights added).
 func inOrder(ps []posting) []posting {
-	sorted := true
-	for i := 1; i < len(ps); i++ {
-		if ps[i].doc <= ps[i-1].doc {
-			sorted = false
-			break
-		}
+	// The articles' own come first, in order; the redirects' after them.
+	k := 1
+	for k < len(ps) && ps[k].doc > ps[k-1].doc {
+		k++
 	}
-	if sorted {
+	if k >= len(ps) {
 		return ps
 	}
-	sort.SliceStable(ps, func(i, j int) bool { return ps[i].doc < ps[j].doc })
-	out := ps[:1]
-	for _, p := range ps[1:] {
-		last := &out[len(out)-1]
-		if p.doc != last.doc {
-			out = append(out, p)
-			continue
+	// Sort only the tail, then merge it in: a list of millions with a few
+	// thousand added (English) is not sorted again whole.
+	tail := append([]posting(nil), ps[k:]...)
+	sort.Slice(tail, func(i, j int) bool { return tail[i].doc < tail[j].doc })
+	head := ps[:k]
+	out := make([]posting, 0, len(ps))
+	add := func(p posting) {
+		if n := len(out); n > 0 && out[n-1].doc == p.doc {
+			last := &out[n-1]
+			tf := int(last.tf&^inTitle) + int(p.tf&^inTitle)
+			if tf > 127 {
+				tf = 127
+			}
+			last.tf = uint8(tf) | (last.tf|p.tf)&inTitle
+			return
 		}
-		tf := int(last.tf&^inTitle) + int(p.tf&^inTitle)
-		if tf > 127 {
-			tf = 127
+		out = append(out, p)
+	}
+	i, j := 0, 0
+	for i < len(head) || j < len(tail) {
+		if j >= len(tail) || i < len(head) && head[i].doc <= tail[j].doc {
+			add(head[i])
+			i++
+		} else {
+			add(tail[j])
+			j++
 		}
-		last.tf = uint8(tf) | (last.tf|p.tf)&inTitle
 	}
 	return out
 }
