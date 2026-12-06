@@ -27,7 +27,7 @@ enwiki-20261101: 19925 words in 7259+ articles; 6045 of them general (not indexe
 (2026-11-27 19:15Z, windows/amd64, 8 CPUs)
 enwiki-20261101: article table 168.0 MB (titles 145.9 MB); written as format 4: 88.4 MB (-47%), a block of 128 read in 72Âµs
 == size ==
-(2026-12-06 08:56Z, windows/amd64, 8 CPUs)
+(2026-12-06 09:29Z, windows/amd64, 8 CPUs)
 enwiki-20261101: index 2588.4 MB for a dump of 24478.2 MB (10.6%), 7259919 articles, 16952486 words, 1144627362 postings
 parts: postings 2287.1 MB, dictionary 186.1 MB (+ directory 3.0 MB), articles 88.4 MB, places 1344313
 words by how many articles they are in:
@@ -47,84 +47,84 @@ dictionary: 16952486 words, 286.6 MB of letters (16.9 a word); with digits 15793
   dropped as in over 40% of articles: 
 articles: 88.4 MB, of which titles 145.9 MB (20.1 bytes a title)
 == search ==
-(2026-12-06 08:56Z, windows/amd64, 8 CPUs)
+(2026-12-06 09:29Z, windows/amd64, 8 CPUs)
 enwiki-20261101: each query twice (the second with the file in the computer's memory); times in milliseconds
   query                             matches  lists   dict   lists   merge  titles  search snip1by1   snip||
-  theory of relativity (1st)           3515 149138    0.0     3.1     0.0    10.5    18.5     45.0     16.2
-  theory of relativity                 3515 149138    0.0     1.1     0.0     0.0     7.2     33.1     14.9
-  largest desert (1st)                11713 405401    0.0     3.4     0.0     7.1    23.4     48.9      6.9
-  largest desert                      11713 405401    0.0    10.4     0.0     0.0    11.2     40.2      9.0
-  invented the telephone (1st)         1854  86433    0.0     3.9     0.0     0.0    17.4     42.5     18.9
-  invented the telephone               1854  86433    0.0     0.8     0.0     0.0     4.0     36.2     21.0
-  capital of Mongolia (1st)            3077 307357    0.0     5.4     0.7     2.3    21.1     48.7     11.1
-  capital of Mongolia                  3077 307357    0.0     3.2     0.0     0.0    12.8     41.3      9.8
-  boiling point of water (1st)         2801 968003    2.5    18.5     0.0     0.0    52.5     52.6     10.3
-  boiling point of water               2801 968003    0.0    10.5    10.1     0.0    38.0     43.5     16.3
-  first moon landing (1st)             5324 2966667    0.5    65.8     0.0     0.0    89.6     47.4      9.1
-  first moon landing                   5324 2966667    0.0    70.1     0.0     0.0    72.8     38.9      9.4
-  chlorophyll (1st)                    1650   1592    0.0     0.0     1.7     5.1     7.9     54.0      8.6
-  chlorophyll                          1650   1592    0.0     0.0     0.0     0.0     0.0     39.2      7.5
-  migration of birds (1st)             6420 116870    0.0     2.4     0.0     2.0    11.2     63.4     10.7
-  migration of birds                   6420 116870    0.0     2.3     0.0     0.8     6.8     42.7     10.3
-  Silk Road trade (1st)                3020 776872    0.0    16.0     0.0     0.0    40.8     54.7      8.7
-  Silk Road trade                      3020 776872    0.0    16.9     0.8     0.0    20.3     48.3      6.1
-  volcanic eruption (1st)              5777  29846    0.0     0.0     4.5     0.0    21.0     52.7     10.3
-  volcanic eruption                    5777  29846    0.0     0.7     0.0     2.6    11.1     52.0     12.0
-  how to purify water (1st)            1295 432211    1.6     8.1     0.0    10.2    21.5     42.2     14.7
-  how to purify water                  1295 432211    0.0     2.3     8.1     0.0    10.7     42.0     12.3
-  first aid burns (1st)                5523 2953896    0.0    62.9     0.0     0.0    94.9     47.1     10.3
-  first aid burns                      5523 2953896    0.0    55.3    10.5     0.0    66.3     47.3      8.0
-  edible wild plants (1st)             1732 265830    1.0     4.6     0.0     5.2    25.2     50.6      8.9
-  edible wild plants                   1732 265830    0.0     8.5     0.0     0.0    13.4     38.9     10.7
-  broken bone splint (1st)               82 183322    0.0     2.4     0.0     0.0    10.1     48.8      9.5
-  broken bone splint                     82 183322    0.0     3.5     0.0     0.0     5.0     47.8     10.0
-  solar eclipse (1st)                  4271  62722    0.0     1.2     0.8     1.8     3.9     44.8      9.3
-  solar eclipse                        4271  62722    0.0     2.3     0.0     0.0     2.8     37.8      8.6
-  world war (1st)                    517377 2235883    0.0    50.9    11.3     0.0    90.1     45.6     15.2
-  world war                          517377 2235883    0.0    59.5    15.2     0.0    92.8     45.3     13.8
-  football club (1st)                250149 1206175    1.7    34.3     5.2     0.0    71.6     49.3     12.0
-  football club                      250149 1206175    0.0    22.7    10.2     0.0    50.4     33.2     14.6
-  united states army (1st)           150759 2907915    0.7    63.4     6.2     0.0   133.1     46.2      8.5
-  united states army                 150759 2907915    0.0    60.5     8.2     0.0   111.8     31.9     16.1
-  US army (1st)                       64070 840648    0.0    15.8     3.5     0.0    37.6     40.8      7.7
-  US army                             64070 840648    0.0    20.4     8.9     0.0    23.5     39.2      7.0
-  river (1st)                        557418 513206    0.0    10.6     2.1     0.0    28.9     30.2      9.0
-  river                              557418 513206    0.0     8.3     0.0     0.0    22.2     28.1      9.8
-  village in poland (1st)             67449 792087    0.0    12.8     0.0     0.0    36.2     43.2      7.4
-  village in poland                   67449 792087    0.0     7.6    10.7     0.0    24.8     27.7     15.1
-  american politician (1st)          160151 1894913    3.8    33.8     0.0     0.0    75.9     45.9      7.2
-  american politician                160151 1894913    0.0    32.6     8.2     0.0    54.9     37.8      6.5
-  population census (1st)            242560 876233    0.0    13.2     0.0     0.0    38.9     48.4     10.7
-  population census                  242560 876233    0.0    17.9     2.2     0.0    23.9     38.3      9.6
-  album released (1st)               449821      0    0.0     0.0     0.0     0.0    30.5     45.0     10.7
-  album released                     449821      0    0.0     0.0     0.0     0.0    19.9     35.1     10.7
-  photosynthesis light reaction (1st)      589 436671    2.0     8.5     0.0    12.5    18.8     54.6      9.7
-  photosynthesis light reaction         589 436671    0.0     7.2     0.0     0.0    14.7     42.9     13.8
-  Napoleon Bonaparte (1st)             6046  38043    0.9     0.5     0.0     3.0    19.8     47.1      6.5
-  Napoleon Bonaparte                   6046  38043    0.0     2.8     0.0     0.0     1.1     40.0      8.0
-  Mount Everest expedition (1st)       1355 221422    0.0     6.2     0.0    12.0    17.8     52.3      7.1
-  Mount Everest expedition             1355 221422    0.0     5.7     0.0     0.0     0.0     51.7      9.6
-  penicillin discovery (1st)            463 107192    0.0     1.1     0.0    10.2     4.4     48.2     17.4
-  penicillin discovery                  463 107192    0.0     3.7     0.0     0.0     0.0     47.9     12.8
-  earthquake tsunami (1st)             5743  47761    0.0     1.1     0.0     0.0    12.7     48.5      7.7
-  earthquake tsunami                   5743  47761    0.0     1.2     0.0     0.0     3.1     33.3     10.3
-  Einstein (1st)                      10569  10419    0.0     2.3     0.0     0.0    14.0     46.2      7.9
-  Einstein                            10569  10419    0.0     0.5     0.0     0.0     0.6     36.5      6.0
-  average (2nd runs)                                  0.0    14.6     3.1     0.1    24.2     39.9     11.0
-  the 20 snippets one by one (2nd runs, average): reading the articles 37.9 ms, wikitext to text 1.2 ms, finding the words 0.8 ms; 282 kB of wikitext
+  theory of relativity (1st)           3515 149138    0.0     3.7     0.0    11.2    14.3     60.0     14.8
+  theory of relativity                 3515 149138    0.0     2.8     0.0     0.0     5.8     41.7     16.1
+  largest desert (1st)                11713 405401    0.0     1.9     7.9     0.0    28.0     43.9     12.5
+  largest desert                      11713 405401    0.0     9.3     0.0     0.0    10.5     44.4     15.8
+  invented the telephone (1st)         1854  86433    0.0     2.5     0.0     0.0    20.2     42.1     16.2
+  invented the telephone               1854  86433    0.0     3.5     0.0     0.0     0.0     48.8     14.4
+  capital of Mongolia (1st)            3077 307357    0.0     1.9     0.0    10.6    27.2     49.7     15.7
+  capital of Mongolia                  3077 307357    0.0     6.3     0.6     0.0     8.0     48.6      8.2
+  boiling point of water (1st)         2801 968003    3.3    20.5     0.0     0.0    59.0     51.9     10.2
+  boiling point of water               2801 968003    0.0    20.9     0.0     0.0    42.1     52.2     10.5
+  first moon landing (1st)             5324 2966667    2.5    70.8    10.4     0.0    96.1     52.2      8.7
+  first moon landing                   5324 2966667    0.0    75.1     3.1     0.0    84.1     38.2     12.4
+  chlorophyll (1st)                    1650   1592    0.0     0.0     0.0     7.8     5.4     51.9     12.4
+  chlorophyll                          1650   1592    0.0     0.0     0.0     3.3     0.0     41.3      8.3
+  migration of birds (1st)             6420 116870    0.0     3.7     0.0     0.0    21.8     47.7     14.5
+  migration of birds                   6420 116870    0.0     1.4     0.0     0.0    10.0     52.5     10.0
+  Silk Road trade (1st)                3020 776872    0.0    20.8     0.0     0.0    38.8     51.7     10.7
+  Silk Road trade                      3020 776872    0.0    20.9     0.0     0.0    27.5     47.3     16.5
+  volcanic eruption (1st)              5777  29846    0.0     3.5     0.0     0.0     9.9     64.1      9.9
+  volcanic eruption                    5777  29846    0.0     1.7     0.0     7.1    10.5     52.3     12.4
+  how to purify water (1st)            1295 432211    0.0    13.9     0.6     5.9    31.3     55.6      8.9
+  how to purify water                  1295 432211    0.0    10.5     2.1     0.0    12.5     49.2      8.5
+  first aid burns (1st)                5523 2953896    0.0    67.6     7.7     2.1   102.7     47.0     10.5
+  first aid burns                      5523 2953896    0.0    72.9     8.4     0.0    81.7     40.2     10.6
+  edible wild plants (1st)             1732 265830    0.0     6.1     0.8     5.7    25.9     53.8      9.6
+  edible wild plants                   1732 265830    0.0     8.1     0.0     0.0    14.2     48.3      7.0
+  broken bone splint (1st)               82 183322    0.0     3.1     0.0     0.0    10.0     57.0     10.3
+  broken bone splint                     82 183322    0.0     1.4     0.0     0.0     5.2     51.2      7.6
+  solar eclipse (1st)                  4271  62722    0.0     4.5     0.0     3.2     7.2     46.2     13.6
+  solar eclipse                        4271  62722    0.0     1.9     0.0     0.0     0.0     42.1     10.9
+  world war (1st)                    517377 2235883    0.0    51.9    13.8     0.0   101.7     42.0     12.5
+  world war                          517377 2235883    0.0    52.4    13.7     0.0    86.0     39.6     14.2
+  football club (1st)                250149 1206175    0.0    29.3     7.3     0.0    68.4     50.3      5.4
+  football club                      250149 1206175    0.0    31.8     4.4     0.0    53.2     40.9      8.0
+  united states army (1st)           150759 2907915    0.0    67.9    10.2     0.0   135.4     47.7     11.0
+  united states army                 150759 2907915    0.0    75.5     9.8     0.0   124.1     39.9      6.0
+  US army (1st)                       64070 840648    0.0    21.1     5.0     0.0    39.3     44.7      6.6
+  US army                             64070 840648    0.0    12.5    10.4     0.0    28.3     39.3      5.4
+  river (1st)                        557418 513206    0.0    11.4     0.0     0.0    36.1     42.6      6.8
+  river                              557418 513206    0.0    13.6     0.0     0.0    20.0     32.8      5.0
+  village in poland (1st)             67449 792087    0.0    19.9     1.5     0.0    42.0     42.6      8.9
+  village in poland                   67449 792087    0.0    15.7     3.1     3.1    29.7     33.8      9.5
+  american politician (1st)          160151 1894913    0.0    41.8     1.2     0.0    82.2     46.0      6.1
+  american politician                160151 1894913    0.0    41.3     4.6     0.0    62.2     40.3      8.1
+  population census (1st)            242560 876233    0.0    17.8     4.1     0.0    34.7     48.8     12.0
+  population census                  242560 876233    0.0    14.6     6.3     0.0    25.4     37.9     15.4
+  album released (1st)               449821      0    0.0     0.0     0.0     0.0    41.2     49.0      9.2
+  album released                     449821      0    0.0     0.0     0.0     0.0    14.2     52.2      7.5
+  photosynthesis light reaction (1st)      589 436671    1.7     7.5     0.0    12.6    19.7     60.4      9.1
+  photosynthesis light reaction         589 436671    0.0    10.4     0.0     0.0     7.0     62.7      9.5
+  Napoleon Bonaparte (1st)             6046  38043    0.0     1.6     0.0     2.0    16.1     54.0      9.4
+  Napoleon Bonaparte                   6046  38043    0.0     1.5     0.0     0.0     0.0     46.1     10.3
+  Mount Everest expedition (1st)       1355 221422    0.0     5.6     0.0     9.9    21.5     55.0      9.5
+  Mount Everest expedition             1355 221422    0.0     6.8     0.6     0.0     6.3     50.1     11.2
+  penicillin discovery (1st)            463 107192    1.2     1.1     0.0    16.2     0.0     62.3     17.0
+  penicillin discovery                  463 107192    0.0     1.8     0.0     0.0     0.0     57.9     10.3
+  earthquake tsunami (1st)             5743  47761    0.0     2.5     0.0     0.0    18.3     49.9      6.9
+  earthquake tsunami                   5743  47761    0.0     3.2     0.0     0.0     4.0     44.8      8.5
+  Einstein (1st)                      10569  10419    0.0     0.7     0.0     0.0     9.9     49.1     16.0
+  Einstein                            10569  10419    0.0     0.6     0.0     0.0     0.6     39.0     12.0
+  average (2nd runs)                                  0.0    17.3     2.2     0.4    25.8     45.2     10.3
+  the 20 snippets one by one (2nd runs, average): reading the articles 42.2 ms, wikitext to text 1.9 ms, finding the words 1.1 ms; 282 kB of wikitext
   (lists: postings read; dict/lists/merge/titles: the stages of a search; search: all of it;
    snip1by1: the 20 snippets one after another from whole articles, as NABU did;
    snip||: side by side from the paragraphs with the words, as it does now)
 == build ==
-(2026-12-06 08:56Z, windows/amd64, 8 CPUs)
+(2026-12-06 09:30Z, windows/amd64, 8 CPUs)
 enwiki-20261101: 2000 of 883890 bundles, 16446 articles, 158.8 MB of wikitext, on one CPU:
-  reading (decompress, XML)    4.6 s  68.6%
-  wikitext to plain text      0.9 s  13.7%
-  words and counting          1.2 s  17.6%
-  so the whole dump: about 49 min on one CPU, 7 min on 7 (the rest of a build is sorting and writing)
+  reading (decompress, XML)    4.8 s  70.3%
+  wikitext to plain text      0.7 s  10.0%
+  words and counting          1.4 s  19.8%
+  so the whole dump: about 51 min on one CPU, 7 min on 7 (the rest of a build is sorting and writing)
 == snippets ==
-(2026-12-06 08:56Z, windows/amd64, 8 CPUs)
-enwiki-20261101: 600 snippets; from the whole article 0.1 ms each, from the paragraph 0.0 ms each (3Ã— faster)
+(2026-12-06 09:30Z, windows/amd64, 8 CPUs)
+enwiki-20261101: 600 snippets; from the whole article 0.1 ms each, from the paragraph 0.1 ms each (1Ã— faster)
   the same snippet 591 times (98%); words marked in both 584
   some that differ:
   "boiling point of water" in List of boiling and freezing information of solvents:
@@ -152,7 +152,7 @@ enwiki-20261101: 600 snippets; from the whole article 0.1 ms each, from the para
     whole: â€¦ ring alters pharmacokinetic properties and receptor binding affinity. <mark>Discovery</mark> The first chemical compounds of the cephalosporin group were isolated from Cephalosporium acremonium, a cephalosporin-producing fungus first â€¦
     paragraph: <mark>Discovery</mark> The first chemical compounds of the cephalosporin group were isolated from Cephalosporium acremonium, a cephalosporin-producing fungus first discovered by Giuseppe Brotzu in 1948 from a sewage outfall off the Sardinian â€¦
 == words ==
-(2026-12-06 08:56Z, windows/amd64, 8 CPUs)
+(2026-12-06 09:30Z, windows/amd64, 8 CPUs)
 enwiki-20261101: 16952486 words in the index
   kind                                    words    in one     postings         room
   years and numbers (1-4 digits)           9995        0%     57219301      61.7 MB
@@ -167,21 +167,21 @@ enwiki-20261101: 16952486 words in the index
   words, for example: aadukiraal(1) abalin(3) abencerrage(6) abramyk(1) accia(58) acochlidiida(1) adarri(1) adives(1) aegeidae(1) affleville(6) agbagedy(1) agrawala(48) ahrach(15) airtelbroadband(1) akathu(3) akrosh(21) alasundet(1) aldeano(23) algeo(95) alkylhydrazines(2) almerindo(36) altaldi(1) alzadaal(1) ambeshetgaon(2) aminopelargonic(3) amqoz(1) anantiosodon(2) andonzan(1) anggardslinjen(1) ankelafign(1)
   commonest section headings (in % of 12544 sampled articles): references 89%, external links 44%, see also 24%, history 13%, notes 6%, career 6%, further reading 4%, personal life 4%, biography 4%, bibliography 3%, early life 3%, reception 3%, description 3%, geography 3%, background 3%, cast 3%, plot 3%, sources 2%, track listing 2%, demographics 2%, early life and education 2%, education 2%, awards 2%, personnel 2%, results 2%, production 2%, honours 2%, discography 1%, charts 1%, gallery 1%, filmography 1%, career statistics 1%, distribution 1%, life 1%, club career 1%, death 1%, population 1%, international career 1%, legacy 1%, critical reception 1%
 == title vocabulary ==
-(2026-12-06 08:57Z, windows/amd64, 8 CPUs)
+(2026-12-06 09:31Z, windows/amd64, 8 CPUs)
 enwiki-20261101: 19357214 titles (redirects too); of 1 word 2232819, 2: 8006764, 3: 4538200, 4: 2288739, 5: 1162138, 6 or more: 1037519; 2894093 distinct words in them
   words in a title (or a form of one, a year, a survival word): 3026033 words, 942525657 postings, 1326.5 MB (64%)
   words in no title: 12236753 words, 254864745 postings, 750.8 MB (36%): not indexed in a title vocabulary
   the commonest words in no title (articles): þLiving people(1151134) ýAssociation football(239681) ýUnited States(202653) ýWorld War II(186981) ýThe New York Times(183814) þYear of birth missing (living people)(173288) ýFrance(141126) ýNew York City(141018) ýLondon(126768) ýThe Guardian(107114) ýGermany(105959) ýIndia(103421) ýU.S. state(99670) ýAllMusic(99395) ýVillage(97365) ýUnited Kingdom(94350) ýYouTube(93797) ýWorld War I(93279) ýBillboard (magazine)(89683) ýAustralia(88854) ýItaly(86781) ýNational Register of Historic Places(86086) ýIran(83550) ýJapan(81413) ýCalifornia(81385) ýMoth(81207) ýEngland(80889) ýParis(78957) ýChina(78289) ýSpecies(74575) ýCanada(72927) ýLos Angeles(70670) ýLos Angeles Times(69359) ýSpain(68684) ýMidfielder(68614) ýCentral European Time(67788) ýSoviet Union(67505) ýDemocratic Party (United States)(67452) þPlace of birth missing (living people)(66633) ýFamily (taxonomy)(66068) ýGeographic Names Information System(66059) þMen's association football midfielders(65931) ýRepublican Party (United States)(65703) ýCentral European Summer Time(64532) ýRussia(64027) ýBBC(62005) ýEnglish language(61960) ýWashington, D.C.(61325) ýCOVID-19 pandemic(61142) ýAmerican football(60761) ýGenus(59507) ýVariety (magazine)(59201) ýBachelor of Arts(59072) ýBrazil(58342) ýAssociated Press(58235) ýVoivodeships of Poland(56441) ýDefender (association football)(55708) ýIran Standard Time(55106) ýProvinces of Iran(55045) ýThe Washington Post(55022) ýCounties of Iran(54952) ýNew York (state)(54571) ýChicago(53510) ýMexico(52834) ýForward (association football)(52034) ýNetherlands(51344) ýSouth Africa(50406) ýSweden(50342) þMen's association football forwards(50028) ýBasketball(49100) ýPoland(48730) ýSwitzerland(48553) ýUnited States Census Bureau(48432) þ20th-century American sportsmen(48009) ýTurkey(47625) þMen's association football defenders(46624) ýBerlin(45930) ýBeetle(45196) ýThe Times(44914) ýDepartments of France(44874) ýRome(44814) ýTexas(44649) ýNorway(44125) ýMetacritic(44059) ýNew Zealand(44013) ýSydney(43425) ýMoscow(43412) ýScotland(43363) ýPhilippines(43357) ýCollege football(43335) ýAmerican Civil War(43143) ýRolling Stone(43071) ýBBC News(43006) ýPop music(42819) ýToronto(42486) ýEndemism(42435) ýCatholic Church(42120) ýPhiladelphia(41921) ýCommunes of France(41592) ýEurope(41509) ýRock music(41478) ý2020 United States census(41330) ýOntario(41221) ýNational Football League(40956) ýOxford University Press(40510) ýPennsylvania(40410) ýThe Independent(39831) ýCricket(39163) ýThe Hollywood Reporter(39118) ýArgentina(38744) ýUnincorporated area(38450) ýJazz(37873) ýAustria(37827) ýUkraine(37694) ýFlorida(37620) ýBoston(37600) ýCensus(37529) ýBelgium(37501) ýMelbourne(37122) ýTokyo(36994) ýNew South Wales(36833) ýHarvard University(36736) ýIndian Standard Time(36685) ýThe Daily Telegraph(36329) ýGastropod(35961) ýUnited States Army(35099) ýUnited States Navy(34973) ýIndonesia(34920) ýMajor League Baseball(34708) ýIce hockey(34030) ýUSA Today(33765) ýGreece(33642) ýSan Francisco(33641) ýIsrael(33605) ýEastern Time Zone(33561) ýReuters(33545) ýVienna(33488) ýBaseball(33409) ýRomania(33352) ýESPN(33204) ýBillboard Hot 100(32961) ýIllinois(32534) ýDenmark(32252) ýCNN(32251) ýThailand(32233) ýPostal Index Number(32200) ýPer capita income(31997) þTaxonomy articles created by Polbot(31874) ýTime (magazine)(31816) ýMontreal(31763)
   some words in no title: aaihs(1) abashilukha(1) abhidhammatthavikasini(1) aburano(1) ackermannsche(1) adeliaid(1) adscome(1) afentikos(1) agbure(2) aguerrido(2) aijanneva(1) ajoula(2) akoben(4) alapoti(1) alecul(1) alikuti(1) allyd(1) altac(3) amaefula(3) amdonsah(4) amouna(4) anansy(2) andriac(1) anhayca(1) anokyi(2) antoinie(1) apayaonian(2) aptani(1) araá¹‡yavasam(1) ardziunas(1) arjatkhelni(1) arraiaga(1) arueris(4) asfg(1) aspenson(4) asylbacha(1) atmoli(2) audugus(2) austrattfe(1) aviatsionnye(2) ayapaskawiyiniwak(1) aznin(1) babroiser(1) badsmart(1) bahulasva(1) bakshya(2) balkhie(1) balyevskyy(2) baniunas(1) barbale(2) barnmeadow(1) basgen(2) batorov(1) baykodzha(1) bebal(7) behenczi(1) belimov(2) bendiff(1) berbigno(1) bernille(1) betatesters(1) bhaagavatamu(1) bhayandarpada(1) biarozawka(1) bigwax(1) bindani(1) birraba(1) bjarr(3) bleckinge(1) bluntysham(1) boehnen(6) bokuo(2) bonfazio(1) bordanava(1) boskic(6) bouncegohard(1) brachami(1) brassgrove(1) bretinieres(1) broadbarrow(1) brudga(1) bubenheimer(2) bugismen(2) bumbullis(4) burgpark(1) butfis(1) byrakov(1) caecili(6) calholica(1) campayno(9) canumil(6) cardioverting(2) carschinahutte(1) castropizzi(1) caybourne(1) celestie(3) cerrax(1) chaichantun(1) championip(1) chapaqua(1)
   titles of 2 words in the text: 69928 found in 2+ sampled articles (about 223986790 postings, 19.6% more); narrowing their words by half: 163751 (197677686, 17.3%)
-    the commonest: world war, war ii, york city, north america, de la, studio album, football league, television series, head coach, south africa, state university, civil war, vice president, national team, first round, african american, general election, world cup, professional footballer, football team, film festival, rural district, air force, administrative district, railway station, roman catholic, first team, football player, music video, first season, rock band, north east, south wales, gold medal, first world, take place, north west, north american, south east, around world
+    the commonest: world war, war ii, york city, north america, de la, studio album, football league, television series, head coach, south africa, state university, civil war, vice president, national team, first round, african american, general election, world cup, professional footballer, football team, film festival, rural district, air force, administrative district, roman catholic, railway station, first team, football player, music video, first season, rock band, north east, south wales, gold medal, first world, take place, north west, north american, south east, catholic church
   titles of 3 words in the text: 10525 found in 2+ sampled articles (about 23275842 postings, 2.0% more); narrowing their words by half: 38410 (33282538, 2.9%)
-    the commonest: world war ii, first world war, united states army, international film festival, national football league, major league baseball, united states census, united states navy, american civil war, roman catholic church, los angeles california, united states department, chief executive officer, united states canada, rugby union player, ice hockey player, grade ii listed, national football team, fifa world cup, president united states, united states senate, uk singles chart, california united states, australian rules footballer, united states house, central business district, professional ice hockey, united states america, independent school district, texas united states, royal air force, salt lake city, air force base, oxford university press, national hockey league, university california berkeley, american football player, people republic china, order british empire, wall street journal
+    the commonest: world war ii, first world war, united states army, national football league, international film festival, major league baseball, united states census, united states navy, american civil war, roman catholic church, los angeles california, united states department, united states canada, chief executive officer, rugby union player, ice hockey player, grade ii listed, national football team, fifa world cup, president united states, united states senate, california united states, uk singles chart, australian rules footballer, united states house, professional ice hockey, central business district, united states america, independent school district, texas united states, royal air force, salt lake city, oxford university press, national hockey league, air force base, university california berkeley, wall street journal, american football player, order british empire, people republic china
   titles of 4 words in the text: 2282 found in 2+ sampled articles (about 4220291 postings, 0.4% more); narrowing their words by half: 11305 (8288369, 0.7%)
-    the commonest: united states census bureau, united states house representatives, southern province sri lanka, united states air force, united states supreme court, grade ii listed building, southeast slovenia statistical region, 2022 russian invasion ukraine, united states marine corps, post world war ii, rio de janeiro brazil, united states court appeals, supreme court united states, united states district court, university california los angeles, american academy arts sciences, international union conservation nature, santo domingo dominican republic, pope john paul ii, twin towns sister cities, united states presidential election, fifa world cup qualification, first past post voting, north carolina chapel hill, commander order british empire, united states virgin islands, national heritage list england, san francisco bay area, outbreak world war ii, kansas city metropolitan area, major league baseball draft, berlin international film festival, saint croix united states, 2020 united states census, middle east north africa, original motion picture soundtrack, san juan puerto rico, united states department state, united states coast guard, united states department defense
+    the commonest: united states census bureau, united states house representatives, southern province sri lanka, united states air force, united states supreme court, grade ii listed building, southeast slovenia statistical region, united states marine corps, rio de janeiro brazil, post world war ii, 2022 russian invasion ukraine, united states court appeals, supreme court united states, united states district court, university california los angeles, american academy arts sciences, international union conservation nature, pope john paul ii, united states presidential election, twin towns sister cities, santo domingo dominican republic, fifa world cup qualification, united states virgin islands, commander order british empire, first past post voting, national heritage list england, san francisco bay area, north carolina chapel hill, outbreak world war ii, berlin international film festival, major league baseball draft, kansas city metropolitan area, saint croix united states, 2020 united states census, middle east north africa, united states department defense, united states department state, united nations security council, san juan puerto rico, united states coast guard
 == build phases ==
-(2026-12-06 09:01Z, windows/amd64, 8 CPUs)
-enwiki-20261101: built from every 20th bundle in 3m6s (362201 articles, 46466736 postings, 20 runs); GC 1061 cycles, 12.1% of the CPU, heap at most 1552 MB
-  phases: titles 28s, reading 2m27s (waiting for runs 0s), merging 9s, writing 1s
-  the whole dump, multiplied up: about 52m38s (titles once, the rest x20); the estimate before a build says 15m29s
-  reading the whole dump with 1, 2, 4 and all 8 processors: 1: 1h5m44s, 2: 34m11s, 4: 19m37s, 8: 13m3s
+(2026-12-06 09:36Z, windows/amd64, 8 CPUs)
+enwiki-20261101: built from every 20th bundle in 3m54s (362201 articles, 46466736 postings, 20 runs); GC 994 cycles, 13.9% of the CPU, heap at most 1595 MB
+  phases: titles 30s, reading 3m11s (waiting for runs 0s), merging 11s, writing 1s
+  the whole dump, multiplied up: about 1h7m59s (titles once, the rest x20); the estimate before a build says 21m39s
+  reading the whole dump with 1, 2, 4 and all 8 processors: 1: 1h6m49s, 2: 39m20s, 4: 26m37s, 8: 21m7s
