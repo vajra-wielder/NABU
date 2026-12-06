@@ -1215,15 +1215,12 @@ func TestStudyBuildPhases(t *testing.T) {
 			whole.Round(time.Second), every, est.Round(time.Second))
 		// How reading grows with workers.
 		ti := ReadTitles(b.rd)
-		site := b.rd.Site()
 		var line []string
 		for _, w := range []int{1, 2, 4, runtime.NumCPU()} {
-			est, _ := MeasureBuild(b.rd.Index, workerScan(b.rd, func(wr *dump.Reader, s uint32, admitted map[string]bool) {
-				scanStream(wr, site, s, b.ix.rules, b.ix.Meta.Lang, ti.sets, admitted)
-			}), w, 6*time.Second)
+			est, _ := MeasureBuild(b.rd.Index, buildSample(b.rd, ti.sets), w, 6*time.Second)
 			line = append(line, fmt.Sprintf("%d: %s", w, est.Round(time.Second)))
 		}
-		r.f("  reading the whole dump with 1, 2, 4 and all %d processors: %s", runtime.NumCPU(), strings.Join(line, ", "))
+		r.f("  reading the whole dump and filing its words, with 1, 2, 4 and all %d processors: %s", runtime.NumCPU(), strings.Join(line, ", "))
 		r.save(b.files.DB)
 	}
 }

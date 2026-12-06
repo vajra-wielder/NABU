@@ -126,6 +126,7 @@ type docOut struct {
 	length  uint32 // words indexed, title words counted thrice
 	oneWord string // the title, when it is one word and not a disambiguation page
 	terms   []termTF
+	parts   [][]termTF // terms, shared out among the collectors
 	coord   *wikitext.Coord
 }
 
@@ -199,6 +200,34 @@ func Build(rd *dump.Reader, out, tmpDir string, opt Options) error {
 	b.phases = map[string]float64{"titles": time.Since(start).Seconds()}
 	readStart := time.Now()
 	total := rd.Index.StreamCount()
+	nCols := collectors()
+	colsDone := b.startCollectors(nCols)
+	var closeOnce sync.Once
+	// closeCols ends the collectors (every way out of the reading) and
+	// reports the first error one of them met.
+	closeCols := func() error {
+		var err error
+		closeOnce.Do(func() {
+			for _, c := range b.cols {
+				close(c.in)
+			}
+			colsDone.Wait()
+			var waited time.Duration
+			for _, c := range b.cols {
+				if c.waited > waited {
+					waited = c.waited
+				}
+			}
+			b.phases["waiting for runs"] += waited.Seconds()
+		})
+		for _, c := range b.cols {
+			if c.err != nil && err == nil {
+				err = c.err
+			}
+		}
+		return err
+	}
+	defer closeCols()
 	jobs := make(chan uint32, opt.Workers*2)
 	results := make(chan streamResult, opt.Workers*2)
 	var wg sync.WaitGroup
@@ -213,7 +242,12 @@ func Build(rd *dump.Reader, out, tmpDir string, opt Options) error {
 			}
 			admitted := map[string]bool{}
 			for s := range jobs {
-				results <- scanStream(wr, site, s, rules, lang, titles, admitted)
+				res := scanStream(wr, site, s, rules, lang, titles, admitted)
+				for i := range res.docs {
+					res.docs[i].parts = split(res.docs[i].terms, nCols)
+					res.docs[i].terms = nil
+				}
+				results <- res
 			}
 		}()
 	}
@@ -274,6 +308,9 @@ func Build(rd *dump.Reader, out, tmpDir string, opt Options) error {
 	}
 	if int(next) < total {
 		return errors.New("fulltext: not every stream was read")
+	}
+	if err := closeCols(); err != nil {
+		return err
 	}
 	if err := b.docs.Flush(); err != nil {
 		return err
@@ -464,6 +501,9 @@ type ftsBuilder struct {
 
 	redirects *bufio.Writer // the redirects met, to add when every article is known
 	nredir    int
+
+	cols   []*collector // the words' lists, collected in parallel (collect.go)
+	runsMu sync.Mutex
 }
 
 // titleDoc: an article's number by the hash of its title.
@@ -474,6 +514,7 @@ type titleDoc struct {
 
 func (b *ftsBuilder) addStream(docs []docOut) error {
 	var tmp [binary.MaxVarintLen64]byte
+	out := make([][]docTerms, len(b.cols))
 	for _, d := range docs {
 		doc := b.ndocs
 		b.ndocs++
@@ -502,22 +543,15 @@ func (b *ftsBuilder) addStream(docs []docOut) error {
 		if d.coord != nil {
 			b.geo = append(b.geo, geoRec{doc, float32(d.coord.Lat), float32(d.coord.Lon)})
 		}
-		for _, t := range d.terms {
-			list, ok := b.batch[t.term]
-			if !ok {
-				b.mem += len(t.term) + 64
+		for k, part := range d.parts {
+			if len(part) > 0 {
+				out[k] = append(out[k], docTerms{doc, part})
 			}
-			tf := t.tf
-			if t.title {
-				tf |= inTitle
-			}
-			b.batch[t.term] = append(list, posting{doc, tf})
-			b.mem += 8
 		}
-		if b.mem >= b.budget {
-			if err := b.flush(); err != nil {
-				return err
-			}
+	}
+	for k, c := range b.cols {
+		if len(out[k]) > 0 {
+			c.in <- out[k]
 		}
 	}
 	return nil
@@ -539,8 +573,7 @@ func (b *ftsBuilder) flush() error {
 		return nil
 	}
 	batch := b.batch
-	name := filepath.Join(b.tmp, fmt.Sprintf("run-%04d", len(b.runs)))
-	b.runs = append(b.runs, name)
+	name := b.newRun()
 	b.batch = map[string][]posting{}
 	b.mem = 0
 	done := make(chan error, 1)
@@ -996,12 +1029,7 @@ func Estimate(rd *dump.Reader, d time.Duration, titles ...*Titles) (time.Duratio
 	} else {
 		t = ReadTitles(rd)
 	}
-	site := rd.Site()
-	lang := Lang(rd.Files.DB, site)
-	rules := NewRules(Stopwords(lang), CapitalNames(lang))
-	reading, ok := MeasureBuild(rd.Index, workerScan(rd, func(wr *dump.Reader, s uint32, admitted map[string]bool) {
-		scanStream(wr, site, s, rules, lang, t.sets, admitted)
-	}), 0, d)
+	reading, ok := MeasureBuild(rd.Index, buildSample(rd, t.sets), 0, d)
 	if !ok {
 		return 0, false
 	}
@@ -1011,12 +1039,20 @@ func Estimate(rd *dump.Reader, d time.Duration, titles ...*Titles) (time.Duratio
 	} else {
 		took = 0 // already read, before the estimate
 	}
-	return took + time.Duration(float64(reading)*1.1), true
+	// Merging the lists and writing the index come after: about a fifth
+	// more (English, measured by the build's phases).
+	return took + time.Duration(float64(reading)*1.2), true
 }
 
-// workerScan makes, for each worker of MeasureBuild, a scan of its own
-// reader (see dump.Reader.Worker).
-func workerScan(rd *dump.Reader, scan func(wr *dump.Reader, s uint32, admitted map[string]bool)) func() (func(uint32), func()) {
+// buildSample is a build's work on one bundle, for timing it: the
+// articles read, and their words filed into lists as the collectors do
+// (timing the reading alone said 15 minutes for English, which took 50
+// when one collector did the filing).
+func buildSample(rd *dump.Reader, sets *titleSets) func() (func(uint32), func()) {
+	site := rd.Site()
+	lang := Lang(rd.Files.DB, site)
+	rules := NewRules(Stopwords(lang), CapitalNames(lang))
+	n := collectors()
 	return func() (func(uint32), func()) {
 		wr := rd
 		closeIt := func() {}
@@ -1024,9 +1060,25 @@ func workerScan(rd *dump.Reader, scan func(wr *dump.Reader, s uint32, admitted m
 			wr, closeIt = w, func() { w.Close() }
 		}
 		admitted := map[string]bool{}
-		return func(s uint32) { scan(wr, s, admitted) }, closeIt
+		lists := map[string][]posting{}
+		filed := 0
+		return func(s uint32) {
+			res := scanStream(wr, site, s, rules, lang, sets, admitted)
+			for i, d := range res.docs {
+				for _, part := range split(d.terms, n) {
+					for _, t := range part {
+						lists[t.term] = append(lists[t.term], posting{uint32(i), t.tf})
+						filed++
+					}
+				}
+			}
+			if filed > 1<<22 { // as a collector writes its lists out
+				lists, filed = map[string][]posting{}, 0
+			}
+		}, closeIt
 	}
 }
+
 
 // keepLinks: links and categories are kept (studies turn it off to
 // compare).
