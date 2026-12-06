@@ -90,14 +90,12 @@ func ceToMathML(src string) (string, bool) {
 				}
 				lab := src[i+1 : j]
 				i = j + 1
-				m, ok := TexToMathML(lab, false)
+				_, m, ok := texBody(lab)
 				if !ok {
 					m, ok = ceToMathML(lab)
 					if !ok {
 						return "", false
 					}
-				} else {
-					m = strings.TrimSuffix(strings.SplitN(m, "<mrow>", 2)[1], "</mrow></math>")
 				}
 				labels = append(labels, "<mrow>"+m+"</mrow>")
 			}
@@ -223,12 +221,12 @@ func ceToMathML(src string) (string, bool) {
 			for j < len(src) && isLetter(src[j]) {
 				j++
 			}
-			m, ok := TexToMathML(src[i:j], false)
+			_, m, ok := texBody(src[i:j])
 			if !ok {
 				return "", false
 			}
 			i = j
-			out = append(out, strings.TrimSuffix(strings.SplitN(m, "<mrow>", 2)[1], "</mrow></math>"))
+			out = append(out, m)
 			atStart = false
 			continue
 		case c == ',' || c == ';' || c == ':':
@@ -285,9 +283,5 @@ func ChemToMathML(src string, display bool) (string, bool) {
 	if !ok {
 		return "", false
 	}
-	mode := "inline"
-	if display {
-		mode = "block"
-	}
-	return `<math display="` + mode + `" alttext="` + escAttrMath(src) + `">` + m + `</math>`, true
+	return mathElement(src, m, display), true
 }

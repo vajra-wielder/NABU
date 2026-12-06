@@ -13,6 +13,16 @@ import (
 // TexToMathML converts tex, reporting false when it uses something not
 // understood.
 func TexToMathML(tex string, display bool) (string, bool) {
+	tex, body, ok := texBody(tex)
+	if !ok {
+		return "", false
+	}
+	return mathElement(tex, "<mrow>"+body+"</mrow>", display), true
+}
+
+// texBody converts tex into the MathML inside a formula's outer <mrow>,
+// returning the TeX as read (for the formula's alttext).
+func texBody(tex string) (string, string, bool) {
 	tex = strings.TrimSpace(tex)
 	for strings.HasSuffix(tex, `\`) && !strings.HasSuffix(tex, `\\`) {
 		tex = strings.TrimSpace(tex[:len(tex)-1]) // a stray backslash at the end
@@ -23,19 +33,27 @@ func TexToMathML(tex string, display bool) (string, bool) {
 	p := &texParser{src: tex}
 	body, ok := p.row(endNone)
 	if !ok || p.pos < len(p.src) {
-		return "", false
+		return "", "", false
 	}
+	return tex, body, true
+}
+
+// mathElement makes a whole <math> formula of MathML, its source kept as
+// its alttext.
+func mathElement(src, mathml string, display bool) string {
 	mode := "inline"
 	if display {
 		mode = "block"
 	}
-	return `<math display="` + mode + `" alttext="` + escAttrMath(tex) + `"><mrow>` + body + `</mrow></math>`, true
+	return `<math display="` + mode + `" alttext="` + escAttrMath(src) + `">` + mathml + `</math>`
 }
 
+// funcApply follows a function's name (sin x): spaced as TeX spaces it.
+const funcApply = `<mo lspace="0" rspace="0.17em">&#x2061;</mo>`
+
 type texParser struct {
-	src     string
-	pos     int
-	display bool
+	src string
+	pos int
 }
 
 // What ends a row.
@@ -144,20 +162,27 @@ func (p *texParser) arg() (string, bool) {
 	if p.pos >= len(p.src) {
 		return "", false
 	}
-	if p.src[p.pos] == '{' {
-		p.pos++
-		r, ok := p.row(endGroup)
-		if !ok || p.pos >= len(p.src) {
-			return "", false
-		}
-		p.pos++ // }
-		return "<mrow>" + r + "</mrow>", true
-	}
 	if c := p.src[p.pos]; c >= '0' && c <= '9' {
 		p.pos++ // one digit: \frac12
 		return "<mn>" + string(c) + "</mn>", true
 	}
-	return p.base()
+	return p.base() // a {group}, a letter, a command
+}
+
+// optArg reads an optional [argument] (\sqrt[3], \xrightarrow[below]) as
+// an <mrow>: "" when there is none.
+func (p *texParser) optArg() (string, bool) {
+	p.skipSpace()
+	if p.pos >= len(p.src) || p.src[p.pos] != '[' {
+		return "", true
+	}
+	p.pos++
+	r, ok := p.row(endOpt)
+	if !ok || p.pos >= len(p.src) {
+		return "", false
+	}
+	p.pos++ // ]
+	return "<mrow>" + r + "</mrow>", true
 }
 
 // rawArg reads a {group} as text (for \text, \operatorname, environments).
@@ -340,7 +365,7 @@ func (p *texParser) command() (string, bool) {
 		if cmd == "lim" || cmd == "max" || cmd == "min" || cmd == "sup" || cmd == "inf" || cmd == "limsup" || cmd == "liminf" || cmd == "det" || cmd == "gcd" || cmd == "Pr" || cmd == "argmax" || cmd == "argmin" {
 			return `<mo largeop="true" movablelimits="true" form="prefix" lspace="0" rspace="0.17em">` + cmd + "</mo>", true
 		}
-		return `<mi>` + cmd + `</mi><mo lspace="0" rspace="0.17em">&#x2061;</mo>`, true
+		return "<mi>" + cmd + "</mi>" + funcApply, true
 	}
 	if w, ok := texSpace[cmd]; ok {
 		return `<mspace width="` + w + `"/>`, true
@@ -364,19 +389,16 @@ func (p *texParser) command() (string, bool) {
 		}
 		return `<mrow><mo>(</mo><mfrac linethickness="0">` + a + b + `</mfrac><mo>)</mo></mrow>`, true
 	case "sqrt":
-		p.skipSpace()
-		if p.pos < len(p.src) && p.src[p.pos] == '[' {
-			p.pos++
-			n, ok := p.row(endOpt)
-			if !ok || p.pos >= len(p.src) {
-				return "", false
-			}
-			p.pos++
+		n, ok := p.optArg()
+		if !ok {
+			return "", false
+		}
+		if n != "" {
 			a, ok := p.arg()
 			if !ok {
 				return "", false
 			}
-			return "<mroot>" + a + "<mrow>" + n + "</mrow></mroot>", true
+			return "<mroot>" + a + n + "</mroot>", true
 		}
 		a, ok := p.arg()
 		if !ok {
@@ -409,7 +431,7 @@ func (p *texParser) command() (string, bool) {
 		if !ok || strings.ContainsAny(t, `\{}`) {
 			return "", false
 		}
-		return "<mi>" + escText(t) + "</mi><mo lspace=\"0\" rspace=\"0.17em\">&#x2061;</mo>", true
+		return "<mi>" + escText(t) + "</mi>" + funcApply, true
 	case "text", "textrm", "mbox", "textnormal", "textup", "hbox":
 		t, ok := p.rawArg()
 		if !ok || strings.ContainsAny(t, `\$`) {
@@ -547,16 +569,9 @@ func (p *texParser) command() (string, bool) {
 	case "mathbin", "mathrel", "mathord", "mathpunct", "mathopen", "mathclose", "mathinner":
 		return p.arg()
 	case "xrightarrow", "xleftarrow", "xRightarrow", "xLeftarrow", "xleftrightarrow":
-		p.skipSpace()
-		below := ""
-		if p.pos < len(p.src) && p.src[p.pos] == '[' {
-			p.pos++
-			b, ok := p.row(endOpt)
-			if !ok || p.pos >= len(p.src) {
-				return "", false
-			}
-			p.pos++
-			below = "<mrow>" + b + "</mrow>"
+		below, ok := p.optArg()
+		if !ok {
+			return "", false
 		}
 		a, ok := p.arg()
 		if !ok {
@@ -739,9 +754,11 @@ func (p *texParser) environment() (string, bool) {
 	return "<mrow>" + stretchy(open) + b.String() + stretchy(closing) + "</mrow>", true
 }
 
-func escAttrMath(s string) string {
-	return strings.NewReplacer("&", "&amp;", "<", "&lt;", ">", "&gt;", `"`, "&quot;", "\n", " ").Replace(s)
-}
+var mathAttrEscaper = strings.NewReplacer("&", "&amp;", "<", "&lt;", ">", "&gt;", `"`, "&quot;", "\n", " ")
+
+// escAttrMath escapes a formula's TeX for its alttext: as escAttr, but
+// apostrophes (primes) kept and lines joined.
+func escAttrMath(s string) string { return mathAttrEscaper.Replace(s) }
 
 // alphabet gives a letter in the blackboard, calligraphic or fraktur
 // alphabet (Unicode's mathematical letters).
