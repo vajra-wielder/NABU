@@ -478,71 +478,8 @@ func (r *renderer) infobox(c *call) string {
 			v := strings.TrimSpace(c.named[k])
 			label := humanKey(k)
 			if chem {
-				// database codes: folded away below
-				if chemIDs[k] {
-					if v != "" && r.infoRow(&ids, escText(humanKey(k)), v) {
-						nIDs++
-					}
-					continue
-				}
-				// a note to a field goes with it: legal_au_comment
-				if strings.HasSuffix(k, "_comment") || strings.HasSuffix(k, "_notes") || k == "atc_suffix" || k == "atc_supplemental" {
-					if _, ok := c.named[strings.TrimSuffix(strings.TrimSuffix(k, "_comment"), "_notes")]; ok || strings.HasPrefix(k, "atc_") {
-						continue
-					}
-				}
-				if l, ok := drugLabel(k); ok {
-					label = l
-				}
-				if k == "atc_prefix" {
-					// A01 + AD05: one code
-					label = "ATC code"
-					v = strings.TrimSpace(v + strings.TrimSpace(c.named["atc_suffix"]))
-					if sup := strings.Trim(strings.TrimSpace(c.named["atc_supplemental"]), ", "); sup != "" {
-						v += ", " + sup
-					}
-				}
-				if u := drugUnits[k]; u != "" && isNumber(v) {
-					v += "&nbsp;" + u
-				}
-				if k == "solubility" {
-					// solubility = 3, sol_units = g/L
-					if u := strings.TrimSpace(c.named["sol_units"]); u != "" {
-						v += "&nbsp;" + u
-					}
-				}
-				if k == "sol_units" || k == "melting_notes" || k == "boiling_notes" || k == "density_notes" {
-					continue // with their fields
-				}
-				for _, suf := range []string{"_comment", "_notes"} {
-					if note := strings.TrimSpace(c.named[k+suf]); note != "" && v != "" {
-						v += " " + note
-					}
-				}
-				for base, note := range map[string]string{"melting_point": "melting_notes", "boiling_point": "boiling_notes", "density": "density_notes"} {
-					if k == base {
-						if n := strings.TrimSpace(c.named[note]); n != "" && v != "" {
-							v += " " + n
-						}
-					}
-				}
-				if l, ok := chemKeys[k]; ok {
-					label = l
-					if u := chemUnits[k]; u != "" && v != "" && !strings.ContainsAny(v, "°K") {
-						v += "&nbsp;" + u
-					}
-				}
-				// {{Chembox Related}}: OtherFunction_label = nitrogen hydrides
-				if k == "otherfunction_label" {
-					used["otherfunction"] = true
-					if fv := strings.TrimSpace(c.named["otherfunction"]); fv != "" && v != "" {
-						if r.infoRow(&b, escText("Related "+v), fv) {
-							rows++
-						}
-					}
-					continue
-				}
-				if strings.HasPrefix(k, "otherfunction") || k == "verifiedrevid" {
+				var done bool
+				if label, v, done = r.chemField(c, k, label, v, &b, &ids, &rows, &nIDs); done {
 					continue
 				}
 			}

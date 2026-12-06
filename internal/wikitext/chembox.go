@@ -101,6 +101,79 @@ func chemFormula(c *call) (string, map[string]bool) {
 	return b.String(), used
 }
 
+// chemField prepares field k of a chemistry or drug box, its value v and
+// its label: the names and units its key implies, its notes joined to it.
+// done reports a field shown already (a database code, added to ids and
+// folded away below the box; a related compound, added to b) or one shown
+// with another field.
+func (r *renderer) chemField(c *call, k, label, v string, b, ids *strings.Builder, rows, nIDs *int) (string, string, bool) {
+	// database codes: folded away below
+	if chemIDs[k] {
+		if v != "" && r.infoRow(ids, escText(humanKey(k)), v) {
+			*nIDs++
+		}
+		return "", "", true
+	}
+	// a note to a field goes with it: legal_au_comment
+	if strings.HasSuffix(k, "_comment") || strings.HasSuffix(k, "_notes") || k == "atc_suffix" || k == "atc_supplemental" {
+		if _, ok := c.named[strings.TrimSuffix(strings.TrimSuffix(k, "_comment"), "_notes")]; ok || strings.HasPrefix(k, "atc_") {
+			return "", "", true
+		}
+	}
+	if l, ok := drugLabel(k); ok {
+		label = l
+	}
+	if k == "atc_prefix" {
+		// A01 + AD05: one code
+		label = "ATC code"
+		v = strings.TrimSpace(v + strings.TrimSpace(c.named["atc_suffix"]))
+		if sup := strings.Trim(strings.TrimSpace(c.named["atc_supplemental"]), ", "); sup != "" {
+			v += ", " + sup
+		}
+	}
+	if u := drugUnits[k]; u != "" && isNumber(v) {
+		v += "&nbsp;" + u
+	}
+	if k == "solubility" {
+		// solubility = 3, sol_units = g/L
+		if u := strings.TrimSpace(c.named["sol_units"]); u != "" {
+			v += "&nbsp;" + u
+		}
+	}
+	if k == "sol_units" || k == "melting_notes" || k == "boiling_notes" || k == "density_notes" {
+		return "", "", true // with their fields
+	}
+	for _, suf := range []string{"_comment", "_notes"} {
+		if note := strings.TrimSpace(c.named[k+suf]); note != "" && v != "" {
+			v += " " + note
+		}
+	}
+	if note, ok := map[string]string{"melting_point": "melting_notes", "boiling_point": "boiling_notes", "density": "density_notes"}[k]; ok {
+		if n := strings.TrimSpace(c.named[note]); n != "" && v != "" {
+			v += " " + n
+		}
+	}
+	if l, ok := chemKeys[k]; ok {
+		label = l
+		if u := chemUnits[k]; u != "" && v != "" && !strings.ContainsAny(v, "°K") {
+			v += "&nbsp;" + u
+		}
+	}
+	// {{Chembox Related}}: OtherFunction_label = nitrogen hydrides
+	if k == "otherfunction_label" {
+		if fv := strings.TrimSpace(c.named["otherfunction"]); fv != "" && v != "" {
+			if r.infoRow(b, escText("Related "+v), fv) {
+				*rows++
+			}
+		}
+		return "", "", true
+	}
+	if strings.HasPrefix(k, "otherfunction") || k == "verifiedrevid" {
+		return "", "", true
+	}
+	return label, v, false
+}
+
 // chemIDs are the codes of databases a chemistry or drug box lists:
 // folded away under "Identifiers".
 var chemIDs = map[string]bool{
