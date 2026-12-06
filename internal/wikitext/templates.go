@@ -335,9 +335,6 @@ func (r *renderer) noteTemplate(name string) {
 	}
 }
 
-// IsInfobox reports whether a template name is an infobox.
-func IsInfobox(name string) bool { return isInfobox(normName(name)) }
-
 func isInfobox(n string) bool {
 	for _, p := range []string{"infobox", "ficha", "info/", "карточка", "基礎情報", "صندوق معلومات", "جعبه اطلاعات", "taxobox", "automatic taxobox", "speciesbox", "chembox", "drugbox", "geobox", "kotak info", "faktaboks", "boîte", "infoboks"} {
 		if strings.HasPrefix(n, p) || strings.Contains(n, " "+p) {

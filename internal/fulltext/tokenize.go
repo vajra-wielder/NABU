@@ -156,16 +156,3 @@ func TokenizeBreaks(s string, emit func(term string, c Case, afterBreak bool)) {
 	flushWord()
 	flushCJK()
 }
-
-// Terms returns the distinct terms of a query, in order.
-func Terms(q string) []string {
-	var out []string
-	seen := map[string]bool{}
-	Tokenize(q, func(t string) {
-		if !seen[t] {
-			seen[t] = true
-			out = append(out, t)
-		}
-	})
-	return out
-}
