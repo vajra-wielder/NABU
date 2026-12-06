@@ -1,6 +1,3 @@
-NABU tests on real data, enwiki, 2026-12-03 06:06Z, MINGW64_NT-10.0-26300
-source code at d79dfc6 Test results: enwiki, 2026-12-03
-1. unit tests                                PASS           0m10s
-2. new readers against the old, on real articles PASS           0m01s
-3. realtest (NABU itself)                    PASS           18m21s
-4. studies of the search index               PASS           24m59s
+NABU tests on real data, enwiki, 2026-12-06 08:54Z, MINGW64_NT-10.0-26300
+source code at 34a6248 Long jobs at full speed on Windows; the command-line build kept awake
+4. studies of the search index               PASS           7m02s
