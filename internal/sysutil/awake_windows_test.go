@@ -18,3 +18,9 @@ func TestFullSpeed(t *testing.T) {
 	}
 	done()
 }
+
+func TestTotalMemoryOnWindows(t *testing.T) {
+	if m := TotalMemory(); m < 1<<30 {
+		t.Fatalf("memory %d", m)
+	}
+}

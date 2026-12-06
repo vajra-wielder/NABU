@@ -163,12 +163,7 @@ func Build(rd *dump.Reader, out, tmpDir string, opt Options) error {
 			opt.MemBudget = 32 << 20
 		}
 	}
-	// The postings held before a spill take about twice their budget in
-	// Go's memory (maps, slices growing), and the workers' articles more:
-	// a limit below that keeps the collector running all the time (that
-	// was half of a build's time on English, 2 h 24 min instead of about
-	// 1 h). The limit is a ceiling for the rare peaks, not a target.
-	prev := debug.SetMemoryLimit(int64(opt.MemBudget)*5 + 512<<20)
+	prev := debug.SetMemoryLimit(math.MaxInt64)
 	defer debug.SetMemoryLimit(prev)
 	if err := os.MkdirAll(tmpDir, 0o755); err != nil {
 		return err
@@ -197,6 +192,7 @@ func Build(rd *dump.Reader, out, tmpDir string, opt Options) error {
 	} else {
 		titles = newTitleSets(rd.Index, rules)
 	}
+	setMemoryCeiling(opt.MemBudget)
 	b.phases = map[string]float64{"titles": time.Since(start).Seconds()}
 	readStart := time.Now()
 	total := rd.Index.StreamCount()
@@ -1079,6 +1075,9 @@ func buildSample(rd *dump.Reader, sets *titleSets) func() (func(uint32), func())
 	}
 }
 
+// testMemLimit, when set (studies), is the memory ceiling of a build.
+var testMemLimit int64
+
 // keepLinks: links and categories are kept (studies turn it off to
 // compare).
 var keepLinks = true
@@ -1213,4 +1212,29 @@ func inOrder(ps []posting) []posting {
 		}
 	}
 	return out
+}
+
+// setMemoryCeiling sets the memory a build keeps under: what it holds
+// now (the titles' tables, read first), plus the word lists held before
+// they are written out (about twice their budget in Go's memory, maps
+// and slices growing) and the workers' articles. A ceiling below what a
+// build needs keeps Go's garbage collector running all the time: English
+// took twice as long when its tables outgrew a fixed ceiling (1.5 GB
+// needed, 1.15 GB allowed; 1,047 collections in a 3-minute sample), and
+// Simple English took 54 s instead of 27 under too low a one. It is a
+// ceiling for the rare peaks, not a target, and stays under 85% of the
+// computer's memory where that is known.
+func setMemoryCeiling(budget int) {
+	if testMemLimit > 0 {
+		debug.SetMemoryLimit(testMemLimit)
+		return
+	}
+	runtime.GC()
+	var m runtime.MemStats
+	runtime.ReadMemStats(&m)
+	limit := int64(m.HeapAlloc) + int64(budget)*5 + 512<<20
+	if total := sysutil.TotalMemory(); total > 0 && limit > total*85/100 {
+		limit = total * 85 / 100
+	}
+	debug.SetMemoryLimit(limit)
 }
