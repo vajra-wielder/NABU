@@ -8,15 +8,17 @@ set -euo pipefail
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
 cd "$ROOT"
 GO=""
-for g in requisites/toolchains/go1.24.7/bin/go requisites/toolchains/go1.24.7/bin/go.exe; do
-	[ -x "$g" ] && GO=$ROOT/$g && break
-done
+find_go() {
+	for g in requisites/toolchains/go1.24.7/bin/go requisites/toolchains/go1.24.7/bin/go.exe; do
+		[ -x "$g" ] && GO=$ROOT/$g && return
+	done
+	return 0
+}
+find_go
 if [ -z "$GO" ]; then
 	echo "Go for building NABU is not here yet: fetching it once (about 75 MB)..."
 	scripts/fetch-requisites.sh
-	for g in requisites/toolchains/go1.24.7/bin/go requisites/toolchains/go1.24.7/bin/go.exe; do
-		[ -x "$g" ] && GO=$ROOT/$g && break
-	done
+	find_go
 fi
 [ -n "$GO" ] || { echo "Could not get Go: see scripts/fetch-requisites.sh"; exit 1; }
 # A built program, rebuilt only when the source changed (go build caches).
