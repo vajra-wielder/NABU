@@ -1079,7 +1079,6 @@ func buildSample(rd *dump.Reader, sets *titleSets) func() (func(uint32), func())
 	}
 }
 
-
 // keepLinks: links and categories are kept (studies turn it off to
 // compare).
 var keepLinks = true
