@@ -115,9 +115,12 @@ func Estimate(rd *dump.Reader, d time.Duration, titles ...*Titles) (time.Duratio
 	if !ok {
 		return 0, false
 	}
-	// Merging the lists and writing the index come after: about a fifth
-	// more (English, measured by the build's phases).
-	return took + time.Duration(float64(reading)*1.2), true
+	// A few seconds timed are faster than half an hour sustained (a
+	// laptop warms up), and merging the lists and writing the index come
+	// after: English's reading and filing timed at 16 minutes, the build
+	// took 29 (24 of them reading and filing, 4 merging). 1.7 times the
+	// time measured errs a little on the long side.
+	return took + time.Duration(float64(reading)*1.7), true
 }
 
 // buildSample is a build's work on one bundle, for timing it: the
