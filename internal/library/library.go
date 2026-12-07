@@ -105,10 +105,6 @@ type Library struct {
 	pj        *picJobs
 }
 
-// Open scans a folder of dumps (see drive.ForLibrary) and starts
-// preparing any new ones.
-func Open(dir string) (*Library, error) { return OpenDrive(drive.ForLibrary(dir), Config{}) }
-
 // Config connects a library to the rest of NABU.
 type Config struct {
 	Pictures *pictures.Service // offline pictures (optional)

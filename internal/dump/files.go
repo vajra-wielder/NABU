@@ -37,9 +37,6 @@ var (
 	indexRe = regexp.MustCompile(`^([a-z0-9_]+)-(\d{8}|latest)-pages-articles-multistream-index(\d*)\.txt(-p\d+p\d+)?\.bz2$`)
 )
 
-// IsDumpFile reports whether name is part of a multistream dump.
-func IsDumpFile(name string) bool { return dataRe.MatchString(name) || indexRe.MatchString(name) }
-
 // Scan finds complete dumps in dir. Problems (a data file without its
 // index, say) are returned as notes for the user.
 func Scan(dir string) ([]*Files, []string) {

@@ -5,6 +5,8 @@ import (
 	"path/filepath"
 	"testing"
 	"time"
+
+	"github.com/vajra-wielder/nabu/internal/drive"
 )
 
 func copyDump(t *testing.T, dir, date string) {
@@ -86,3 +88,7 @@ func TestFullTextFollowsUpdates(t *testing.T) {
 		t.Fatal("cancel should stop automatic rebuilds")
 	}
 }
+
+// Open scans a folder of dumps (see drive.ForLibrary) and starts
+// preparing any new ones.
+func Open(dir string) (*Library, error) { return OpenDrive(drive.ForLibrary(dir), Config{}) }

@@ -23,3 +23,12 @@ func TestGroups(t *testing.T) {
 		t.Fatalf("%+v", g[0])
 	}
 }
+
+// Count is how many articles there are in all.
+func Count() int {
+	n := 0
+	for _, g := range Groups() {
+		n += len(g.Titles)
+	}
+	return n
+}

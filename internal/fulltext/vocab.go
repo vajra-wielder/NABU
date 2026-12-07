@@ -190,17 +190,6 @@ func (v *vocab) pair(a, b string, df uint32) bool {
 	return 2*df <= v.df[a] && 2*df <= v.df[b]
 }
 
-// keepWord reports whether a word would be indexed by itself (tests).
-func keepWord(t, lang string, df, titleDocs uint32) bool {
-	return classify(t, lang, df, titleDocs) != general
-}
-
-// phraseKey is the term of a pair of words.
-func phraseKey(a, b string) string { return gramKey([]string{a, b}) }
-
-// phraseHash is the hash of a pair of words.
-func phraseHash(a, b string) uint64 { return gramHash([]string{a, b}) }
-
 // phraseSet holds the pairs of words that are titles, as sorted hashes,
 // with where each run of the top 16 bits starts, so a lookup searches a
 // few entries only.
@@ -241,8 +230,6 @@ func newPhraseSet(hs []uint64) phraseSet {
 	}
 	return phraseSet{h: u, start: st, filter: f, mask: bits - 1}
 }
-
-func (s phraseSet) has(a, b string) bool { return s.hasHash(phraseHash(a, b)) }
 
 // titleSets holds what titles name (redirects too): their words, and
 // the titles of 2, 3 and 4 words (little words aside), as hashes.

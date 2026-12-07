@@ -4,6 +4,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 )
@@ -123,3 +124,6 @@ func TestWriteFileConcurrent(t *testing.T) {
 		t.Fatalf("left behind: %v", left)
 	}
 }
+
+// Open reports how many drive files are open right now.
+func Open() int64 { return atomic.LoadInt64(&open) }

@@ -40,10 +40,3 @@ func KeepAwake() (done func()) {
 // FullSpeedAsked reports that Windows agreed not to slow NABU down while
 // a long job runs (power throttling off; Windows 10 and 11 only).
 var FullSpeedAsked bool
-
-// Awake reports whether NABU is keeping the computer awake now.
-func Awake() bool {
-	awake.mu.Lock()
-	defer awake.mu.Unlock()
-	return awake.holds > 0
-}

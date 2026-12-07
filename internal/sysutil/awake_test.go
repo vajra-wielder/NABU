@@ -20,3 +20,10 @@ func TestKeepAwake(t *testing.T) {
 		t.Fatal("still held after the last job")
 	}
 }
+
+// Awake reports whether NABU is keeping the computer awake now.
+func Awake() bool {
+	awake.mu.Lock()
+	defer awake.mu.Unlock()
+	return awake.holds > 0
+}

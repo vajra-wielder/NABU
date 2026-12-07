@@ -595,3 +595,23 @@ func TestInOrder(t *testing.T) {
 		}
 	}
 }
+
+// Snippet returns HTML: about width characters of text around the first
+// place the terms occur, with the terms marked.
+func Snippet(text string, terms []string, width int) string {
+	s, _ := snippet(text, terms, width)
+	return s
+}
+
+// keepWord reports whether a word would be indexed by itself (tests).
+func keepWord(t, lang string, df, titleDocs uint32) bool {
+	return classify(t, lang, df, titleDocs) != general
+}
+
+// phraseKey is the term of a pair of words.
+func phraseKey(a, b string) string { return gramKey([]string{a, b}) }
+
+// phraseHash is the hash of a pair of words.
+func phraseHash(a, b string) uint64 { return gramHash([]string{a, b}) }
+
+func (s phraseSet) has(a, b string) bool { return s.hasHash(phraseHash(a, b)) }

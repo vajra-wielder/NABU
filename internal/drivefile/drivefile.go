@@ -21,10 +21,7 @@ import (
 // Idle is how long a file stays open after it was last used.
 var Idle = 2 * time.Second
 
-var open int64 // files open right now, for tests and the status line
-
-// Open reports how many drive files are open right now.
-func Open() int64 { return atomic.LoadInt64(&open) }
+var open int64 // files open right now, for the tests
 
 // File is a file on the drive opened only while in use.
 type File struct {

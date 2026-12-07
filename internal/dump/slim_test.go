@@ -309,3 +309,6 @@ func TestSlimKeepsNavboxes(t *testing.T) {
 		t.Fatalf("navbox %v, other %v", isNavboxPage(nav), isNavboxPage(doc))
 	}
 }
+
+// IsDumpFile reports whether name is part of a multistream dump.
+func IsDumpFile(name string) bool { return dataRe.MatchString(name) || indexRe.MatchString(name) }

@@ -452,13 +452,6 @@ func haversine(lat1, lon1, lat2, lon2 float64) float64 {
 	return 2 * earthKm * math.Asin(math.Min(1, math.Sqrt(a)))
 }
 
-// Snippet returns HTML: about width characters of text around the first
-// place the terms occur, with the terms marked.
-func Snippet(text string, terms []string, width int) string {
-	s, _ := snippet(text, terms, width)
-	return s
-}
-
 // snippet is Snippet, reporting whether the terms were found.
 func snippet(text string, terms []string, width int) (string, bool) {
 	want := map[string]bool{}
