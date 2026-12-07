@@ -4,7 +4,6 @@ package sysutil
 
 import (
 	"runtime"
-	"syscall"
 	"unsafe"
 )
 
@@ -14,7 +13,7 @@ import (
 // it works (see fullSpeed).
 func inhibitSleep() func() {
 	restore := fullSpeed()
-	proc := syscall.NewLazyDLL("kernel32.dll").NewProc("SetThreadExecutionState")
+	proc := kernel32.NewProc("SetThreadExecutionState")
 	if proc.Find() != nil {
 		return restore
 	}
@@ -40,8 +39,7 @@ func inhibitSleep() func() {
 // to three times as long, with the processor looking idle. Windows 7 and
 // 8 have no such thing (the call is missing there, and nothing is done).
 func fullSpeed() (restore func()) {
-	k := syscall.NewLazyDLL("kernel32.dll")
-	set := k.NewProc("SetProcessInformation")
+	set := kernel32.NewProc("SetProcessInformation")
 	if set.Find() != nil {
 		return func() {}
 	}

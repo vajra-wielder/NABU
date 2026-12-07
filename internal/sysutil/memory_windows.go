@@ -2,14 +2,11 @@
 
 package sysutil
 
-import (
-	"syscall"
-	"unsafe"
-)
+import "unsafe"
 
 // totalMemory asks Windows how much memory the computer has.
 func totalMemory() int64 {
-	proc := syscall.NewLazyDLL("kernel32.dll").NewProc("GlobalMemoryStatusEx")
+	proc := kernel32.NewProc("GlobalMemoryStatusEx")
 	if proc.Find() != nil {
 		return 0
 	}

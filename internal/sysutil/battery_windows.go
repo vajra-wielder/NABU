@@ -2,12 +2,9 @@
 
 package sysutil
 
-import (
-	"syscall"
-	"unsafe"
-)
+import "unsafe"
 
-var getSystemPowerStatus = syscall.NewLazyDLL("kernel32.dll").NewProc("GetSystemPowerStatus")
+var getSystemPowerStatus = kernel32.NewProc("GetSystemPowerStatus")
 
 func readPower() Power {
 	var s struct {

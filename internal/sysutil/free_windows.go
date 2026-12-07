@@ -7,7 +7,7 @@ import (
 	"unsafe"
 )
 
-var getDiskFreeSpaceEx = syscall.NewLazyDLL("kernel32.dll").NewProc("GetDiskFreeSpaceExW")
+var getDiskFreeSpaceEx = kernel32.NewProc("GetDiskFreeSpaceExW")
 
 // FreeSpace returns the bytes available to the current user at path.
 func FreeSpace(path string) (int64, error) {
