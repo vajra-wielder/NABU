@@ -317,11 +317,11 @@ func TestStudySize(t *testing.T) {
 
 		// Postings by how many articles a word is in.
 		type band struct {
-			lo, hi                       uint32
-			terms, posts, bytes, dictLen int64
+			lo, hi              uint32
+			terms, posts, bytes int64
 		}
-		bands := []*band{{1, 1, 0, 0, 0, 0}, {2, 2, 0, 0, 0, 0}, {3, 4, 0, 0, 0, 0}, {5, 16, 0, 0, 0, 0}, {17, 256, 0, 0, 0, 0},
-			{257, 4096, 0, 0, 0, 0}, {4097, 65536, 0, 0, 0, 0}, {65537, 1 << 31, 0, 0, 0, 0}}
+		bands := []*band{{lo: 1, hi: 1}, {lo: 2, hi: 2}, {lo: 3, hi: 4}, {lo: 5, hi: 16}, {lo: 17, hi: 256},
+			{lo: 257, hi: 4096}, {lo: 4097, hi: 65536}, {lo: 65537, hi: 1 << 31}}
 		// Other ways of writing the lists (codings) were compared once
 		// (docs/realtest: format 3 was chosen); with SIZE_CODINGS=1 they
 		// are again. On English that takes hours.

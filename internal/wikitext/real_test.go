@@ -76,7 +76,6 @@ func TestRealArticles(t *testing.T) {
 						k = strings.Index(plain, "[[")
 					}
 					if k < 0 {
-						k = strings.Index(o.HTML, "\x01")
 						t.Logf("   %s: placeholder leak", p.Title)
 					} else {
 						e := k + 120
