@@ -5,6 +5,8 @@ import (
 	"sync"
 	"sync/atomic"
 	"time"
+
+	"github.com/vajra-wielder/nabu/internal/dump"
 )
 
 // MeasureBuild times the work of building on a sample of rd's bundles,
@@ -72,4 +74,83 @@ func MeasureBuild(rd interface {
 		all += rd.StreamBytes(uint32(s))
 	}
 	return time.Duration(float64(took) * float64(all) / float64(bytes)), true
+}
+
+// Titles are what titles name, read from a dump's title index: the
+// vocabulary of a build (ReadTitles), to be read once for an estimate
+// and the build after it.
+type Titles struct {
+	sets *titleSets
+	took time.Duration
+}
+
+// ReadTitles reads the titles of rd's dump (English: 19 million, about
+// two minutes).
+func ReadTitles(rd *dump.Reader) *Titles {
+	start := time.Now()
+	lang := Lang(rd.Files.DB, rd.Site())
+	sets := newTitleSets(rd.Index, rulesFor(lang))
+	return &Titles{sets: sets, took: time.Since(start)}
+}
+
+// Estimate measures how long building the index of rd's dump would take
+// on this computer, sampling for about d: the titles are read (or given:
+// a build given the same does not read them again), then the articles of
+// a sample are read with them, as a build does, and the rest of a build
+// added. Measured on English: merging and writing took a tenth of the
+// time of reading; and without the titles a sample ran 1.6 times faster
+// than the build (its tables of words fit in the processor's cache).
+func Estimate(rd *dump.Reader, d time.Duration, titles ...*Titles) (time.Duration, bool) {
+	// The titles' time counts when they are read for this estimate (the
+	// build will read them again), not when they were read before it.
+	var t *Titles
+	took := time.Duration(0)
+	if len(titles) > 0 && titles[0] != nil {
+		t = titles[0]
+	} else {
+		t = ReadTitles(rd)
+		took = t.took
+	}
+	reading, ok := MeasureBuild(rd.Index, buildSample(rd, t.sets), 0, d)
+	if !ok {
+		return 0, false
+	}
+	// Merging the lists and writing the index come after: about a fifth
+	// more (English, measured by the build's phases).
+	return took + time.Duration(float64(reading)*1.2), true
+}
+
+// buildSample is a build's work on one bundle, for timing it: the
+// articles read, and their words filed into lists as the collectors do
+// (timing the reading alone said 15 minutes for English, which took 50
+// when one collector did the filing).
+func buildSample(rd *dump.Reader, sets *titleSets) func() (func(uint32), func()) {
+	site := rd.Site()
+	lang := Lang(rd.Files.DB, site)
+	rules := rulesFor(lang)
+	n := collectors()
+	return func() (func(uint32), func()) {
+		wr := rd
+		closeIt := func() {}
+		if w, err := rd.Worker(); err == nil {
+			wr, closeIt = w, func() { w.Close() }
+		}
+		admitted := map[string]bool{}
+		lists := map[string][]posting{}
+		filed := 0
+		return func(s uint32) {
+			res := scanStream(wr, site, s, rules, lang, sets, admitted)
+			for i, d := range res.docs {
+				for _, part := range split(d.terms, n) {
+					for _, t := range part {
+						lists[t.term] = append(lists[t.term], posting{uint32(i), t.tf})
+						filed++
+					}
+				}
+			}
+			if filed > 1<<22 { // as a collector writes its lists out
+				lists, filed = map[string][]posting{}, 0
+			}
+		}, closeIt
+	}
 }
