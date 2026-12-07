@@ -625,7 +625,7 @@ func slimPair(p Pair, dw *pieceWriter, idxOut string, opt SlimOptions, res *Slim
 			return err
 		}
 		if _, err := dw.Write(head); err != nil {
-			return friendly(err)
+			return drivefile.Full(err)
 		}
 	}
 	if rs.next > len(streams) {
@@ -772,7 +772,7 @@ func slimPair(p Pair, dw *pieceWriter, idxOut string, opt SlimOptions, res *Slim
 			for _, b := range o.bundles {
 				off := dw.pos
 				if _, err := dw.Write(b.data); err != nil {
-					firstErr = friendly(err)
+					firstErr = drivefile.Full(err)
 					halt()
 				}
 				for _, l := range b.lines {
@@ -783,7 +783,7 @@ func slimPair(p Pair, dw *pieceWriter, idxOut string, opt SlimOptions, res *Slim
 				}
 				if idxText.Len() > 4<<20 { // the index is a series of bzip2 streams
 					if err := flushIndex(); err != nil && firstErr == nil {
-						firstErr = friendly(err)
+						firstErr = drivefile.Full(err)
 						halt()
 					}
 				}
@@ -796,14 +796,14 @@ func slimPair(p Pair, dw *pieceWriter, idxOut string, opt SlimOptions, res *Slim
 			progress(end)
 			if firstErr == nil && next%indexChunk == 0 {
 				if err := flushIndex(); err != nil {
-					firstErr = friendly(err)
+					firstErr = drivefile.Full(err)
 					halt()
 				}
 			}
 			if firstErr == nil && idxText.Len() == 0 && time.Since(lastCheckpoint) > checkpointEvery {
 				lastCheckpoint = time.Now()
 				if err := checkpoint(next); err != nil {
-					firstErr = friendly(err)
+					firstErr = drivefile.Full(err)
 					halt()
 				}
 			}
@@ -826,10 +826,10 @@ func slimPair(p Pair, dw *pieceWriter, idxOut string, opt SlimOptions, res *Slim
 		return errors.New("dump: not every stream was read")
 	}
 	if err := flushIndex(); err != nil {
-		return friendly(err)
+		return drivefile.Full(err)
 	}
 	if err := idxBuf.Flush(); err != nil {
-		return friendly(err)
+		return drivefile.Full(err)
 	}
 	return idxW.Sync()
 }

@@ -18,6 +18,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/vajra-wielder/nabu/internal/drivefile"
 )
 
 // The NABU index (".nidx") is Wikimedia's index re-sorted by search key,
@@ -261,7 +263,7 @@ func (b *builder) flush() error {
 	}
 	if err := w.Flush(); err != nil {
 		f.Close()
-		return friendly(err)
+		return drivefile.Full(err)
 	}
 	if err := f.Close(); err != nil {
 		return err
@@ -492,7 +494,7 @@ func (b *builder) write(path string, meta *Meta) error {
 	copy(tr[40:], idxEnd)
 	write(tr[:])
 	if err := w.Flush(); err != nil {
-		return friendly(err)
+		return drivefile.Full(err)
 	}
 	return f.Sync()
 }
@@ -510,11 +512,4 @@ func commonPrefix(a, b string) int {
 		i++
 	}
 	return i
-}
-
-func friendly(err error) error {
-	if err != nil && bytes.Contains([]byte(err.Error()), []byte("no space")) {
-		return errors.New("the drive is full")
-	}
-	return err
 }

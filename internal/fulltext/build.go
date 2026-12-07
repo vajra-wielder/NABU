@@ -19,6 +19,7 @@ import (
 	"sync/atomic"
 	"time"
 
+	"github.com/vajra-wielder/nabu/internal/drivefile"
 	"github.com/vajra-wielder/nabu/internal/dump"
 	"github.com/vajra-wielder/nabu/internal/sysutil"
 	"github.com/vajra-wielder/nabu/internal/wikitext"
@@ -937,20 +938,13 @@ func commonPrefix(a, b string) int {
 	return i
 }
 
+// friendly says "the drive is full" for a write that ran out of room
+// (or found its file closed).
 func friendly(err error) error {
-	if err != nil && (errors.Is(err, os.ErrClosed) || containsNoSpace(err.Error())) {
+	if errors.Is(err, os.ErrClosed) {
 		return errors.New("the drive is full")
 	}
-	return err
-}
-
-func containsNoSpace(s string) bool {
-	for i := 0; i+8 <= len(s); i++ {
-		if s[i:i+8] == "no space" {
-			return true
-		}
-	}
-	return false
+	return drivefile.Full(err)
 }
 
 // Titles are what titles name, read from a dump's title index: the

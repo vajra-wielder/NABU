@@ -184,13 +184,7 @@ func (s *Store) save(c *Collection) error {
 }
 
 func writeAtomic(p string, b []byte) error {
-	if err := drivefile.WriteFile(p, b); err != nil {
-		if strings.Contains(err.Error(), "no space") {
-			return errors.New("the drive is full")
-		}
-		return err
-	}
-	return nil
+	return drivefile.Full(drivefile.WriteFile(p, b))
 }
 
 // List returns all collections, most recently changed first.

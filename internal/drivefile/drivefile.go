@@ -12,6 +12,7 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"strings"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -152,6 +153,15 @@ func (d *File) Close() error {
 	}
 	d.gen++
 	return d.shut()
+}
+
+// Full turns a write that ran out of room into "the drive is full"; any
+// other error (or nil) is returned as it is.
+func Full(err error) error {
+	if err != nil && strings.Contains(err.Error(), "no space") {
+		return errors.New("the drive is full")
+	}
+	return err
 }
 
 // WriteFile replaces path with data all at once: written under another
