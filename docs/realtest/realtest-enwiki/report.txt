@@ -1,18 +1,18 @@
-NABU real-data test  2026-12-06 12:25Z  MINGW64_NT-10.0-26300  NABU dev (windows/amd64, go1.24.7)
+NABU real-data test  2026-12-07 10:48Z  MINGW64_NT-10.0-26300  NABU dev (windows/amd64, go1.24.7)
 drive /c/Users/Dev/Projects/NABU-test  wiki enwiki
 NABU folder: C:\Users\Dev\Projects\NABU-test
   enwiki  2026-11-01  1 file(s), 22.8 GB: Wikipedia, en, 23139728 pages (19357214 in main namespace), main page "Main Page"
-[prepare] PASS in 0.4 s
+[prepare] PASS in 0.3 s
     title index 463M, full-text 2.5G, dumps 23G
-[check] PASS in 448.4 s
-    enwiki-20261101: all 883890 bundles are intact (checked in 7 min).
-[startup] server answering after 0.3 s
-[titles] 20 requests, 0 failed, median 0.083s, max 0.193s
-[fulltext] 10 requests, 0 failed, median 0.070s, max 0.108s
-[long] 10 requests, 0 failed, median 0.069s, max 0.123s
-[odd] 14 requests, 0 failed, median 0.025s, max 0.114s
-[crawl] 3000 random articles, 0 failed, median 0.023s, max 0.272s, 0 over 2 s
+[check] PASS in 374.3 s
+    enwiki-20261101: all 883890 bundles are intact (checked in 6 min).
+[startup] server answering after 0.4 s
+[titles] 20 requests, 0 failed, median 0.100s, max 0.202s
+[fulltext] 10 requests, 0 failed, median 0.082s, max 0.124s
+[long] 10 requests, 0 failed, median 0.070s, max 0.100s
+[odd] 14 requests, 0 failed, median 0.038s, max 0.098s
+[crawl] 3000 random articles, 0 failed, median 0.024s, max 0.111s, 0 over 2 s
 [failures] 0 total
 [server log] 0 error/panic lines
-[memory] server peak RSS 371 MB
+[memory] server peak RSS 369 MB
 done. Full logs in /c/Users/Dev/Projects/NABU/docs/realtest/realtest-enwiki
