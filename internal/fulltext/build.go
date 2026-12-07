@@ -564,6 +564,23 @@ func (b *ftsBuilder) cleanup() {
 	os.Remove(filepath.Join(b.tmp, "docs"))
 }
 
+// indexWriter writes the index file, keeping count of where it is.
+type indexWriter struct {
+	w   *bufio.Writer
+	pos int64
+	tmp [binary.MaxVarintLen64]byte
+}
+
+func (iw *indexWriter) write(p []byte) { iw.w.Write(p); iw.pos += int64(len(p)) }
+func (iw *indexWriter) uv(v uint64)    { iw.write(iw.tmp[:binary.PutUvarint(iw.tmp[:], v)]) }
+
+// dictEntry is a word of the dictionary and where its list is.
+type dictEntry struct {
+	term      string
+	df        uint32
+	off, size uint64
+}
+
 func (b *ftsBuilder) write(path string, docsTmp *os.File, meta *Meta, start time.Time) error {
 	if err := b.redir.flush(); err != nil {
 		return err
@@ -577,36 +594,88 @@ func (b *ftsBuilder) write(path string, docsTmp *os.File, meta *Meta, start time
 		return err
 	}
 	defer f.Close()
-	w := bufio.NewWriterSize(f, 1<<20)
-	var pos int64
-	write := func(p []byte) { w.Write(p); pos += int64(len(p)) }
-	var tmp [binary.MaxVarintLen64]byte
-	uv := func(v uint64) { write(tmp[:binary.PutUvarint(tmp[:], v)]) }
-	write([]byte(ftsMagic))
+	iw := &indexWriter{w: bufio.NewWriterSize(f, 1<<20)}
+	iw.write([]byte(ftsMagic))
 
 	mergeStart := time.Now()
-	// Merge the runs term by term, writing postings as we go.
+	dict, err := b.mergeRuns(iw, meta)
+	if err != nil {
+		return err
+	}
+	meta.Terms = len(dict)
+
+	b.phases["merging"] = time.Since(mergeStart).Seconds()
+	restStart := time.Now()
+	dictOff, dirOff := writeDict(iw, dict)
+
+	docsOff := iw.pos
+	offs, err := b.writeDocs(iw, f, docsTmp, meta)
+	if err != nil {
+		return err
+	}
+	docDirOff := iw.pos
+	iw.uv(uint64(len(offs)))
+	for _, o := range offs {
+		iw.uv(o)
+	}
+
+	// Places.
+	geoOff := iw.pos
+	iw.uv(uint64(len(b.geo)))
+	var g [12]byte
+	for _, r := range b.geo {
+		binary.LittleEndian.PutUint32(g[0:], r.doc)
+		binary.LittleEndian.PutUint32(g[4:], math.Float32bits(r.lat))
+		binary.LittleEndian.PutUint32(g[8:], math.Float32bits(r.lon))
+		iw.write(g[:])
+	}
+
+	// Lengths.
+	if buildVersion >= 3 {
+		meta.LensOff = iw.pos
+		iw.write(b.lens)
+		if meta.Docs > 0 {
+			meta.AvgLen = float64(b.words) / float64(meta.Docs)
+		}
+	}
+
+	metaOff := iw.pos
+	b.phases["writing"] = time.Since(restStart).Seconds()
+	meta.Phases, meta.Runs, meta.RunBytes = b.phases, len(b.runs), atomic.LoadInt64(&b.runBytes)
+	meta.Seconds = time.Since(start).Seconds()
+	mj, _ := json.Marshal(meta)
+	iw.write(mj)
+	var tr [ftsTrailer]byte
+	for i, v := range []int64{dictOff, dirOff, docsOff, docDirOff, geoOff, metaOff, int64(buildVersion)} {
+		binary.LittleEndian.PutUint64(tr[i*8:], uint64(v))
+	}
+	copy(tr[56:], ftsEnd)
+	iw.write(tr[:])
+	if err := iw.w.Flush(); err != nil {
+		return friendly(err)
+	}
+	return f.Sync()
+}
+
+// mergeRuns merges the runs word by word, writing each word's list of
+// articles as it goes, and returns the dictionary of the words kept.
+func (b *ftsBuilder) mergeRuns(iw *indexWriter, meta *Meta) ([]dictEntry, error) {
 	var h cursorHeap
 	for _, name := range b.runs {
 		rf, err := os.Open(name)
 		if err != nil {
-			return err
+			return nil, err
 		}
 		defer rf.Close()
 		c := &runCursor{f: rf, r: bufio.NewReaderSize(rf, 256<<10)}
 		if err := c.advance(); err != nil {
-			return err
+			return nil, err
 		}
 		if c.ok {
 			h = append(h, c)
 		}
 	}
 	heap.Init(&h)
-	type dictEntry struct {
-		term      string
-		df        uint32
-		off, size uint64
-	}
 	var dict []dictEntry
 	common := uint32(meta.Docs * 2 / 5)
 	many := minCommonDocs(meta.Docs)
@@ -622,16 +691,16 @@ func (b *ftsBuilder) write(path string, docsTmp *os.File, meta *Meta, start time
 			for i := uint64(0); i < c.n; i++ {
 				d, err := binary.ReadUvarint(c.r)
 				if err != nil {
-					return err
+					return nil, err
 				}
 				tf, err := c.r.ReadByte()
 				if err != nil {
-					return err
+					return nil, err
 				}
 				docs = append(docs, posting{uint32(d), tf})
 			}
 			if err := c.advance(); err != nil {
-				return err
+				return nil, err
 			}
 			if c.ok {
 				heap.Fix(&h, 0)
@@ -678,148 +747,111 @@ func (b *ftsBuilder) write(path string, docsTmp *os.File, meta *Meta, start time
 				}
 			}
 		}
-		off := pos
+		off := iw.pos
 		if buildVersion == 2 {
 			last := uint32(0)
 			for _, p := range docs {
-				uv(uint64(p.doc-last)<<2 | uint64(tfBucket(p.tf)))
+				iw.uv(uint64(p.doc-last)<<2 | uint64(tfBucket(p.tf)))
 				last = p.doc
 			}
 		} else {
 			list = appendList(list[:0], docs)
-			write(list)
+			iw.write(list)
 		}
 		if !strings.HasPrefix(term, linkMark) && !strings.HasPrefix(term, catMark) {
 			meta.Postings += int64(len(docs))
 		}
-		dict = append(dict, dictEntry{term, uint32(len(docs)), uint64(off), uint64(pos - off)})
+		dict = append(dict, dictEntry{term, uint32(len(docs)), uint64(off), uint64(iw.pos - off)})
 	}
-	meta.Terms = len(dict)
+	return dict, nil
+}
 
-	b.phases["merging"] = time.Since(mergeStart).Seconds()
-	restStart := time.Now()
-	// Dictionary blocks and their directory.
-	dictOff := pos
+// writeDict writes the dictionary's blocks and their directory, and
+// returns where each starts.
+func writeDict(iw *indexWriter, dict []dictEntry) (dictOff, dirOff int64) {
+	dictOff = iw.pos
 	var blockOffs []int64
 	var blockFirst []string
 	prev := ""
 	for i, e := range dict {
 		if i%dictBlock == 0 {
-			blockOffs = append(blockOffs, pos)
+			blockOffs = append(blockOffs, iw.pos)
 			blockFirst = append(blockFirst, e.term)
 			prev = ""
-			uv(e.off)
+			iw.uv(e.off)
 		}
 		shared := commonPrefix(prev, e.term)
-		uv(uint64(shared))
-		uv(uint64(len(e.term) - shared))
-		write([]byte(e.term[shared:]))
-		uv(uint64(e.df))
-		uv(e.size)
+		iw.uv(uint64(shared))
+		iw.uv(uint64(len(e.term) - shared))
+		iw.write([]byte(e.term[shared:]))
+		iw.uv(uint64(e.df))
+		iw.uv(e.size)
 		prev = e.term
 	}
-	dirOff := pos
-	uv(uint64(len(blockOffs)))
+	dirOff = iw.pos
+	iw.uv(uint64(len(blockOffs)))
 	for i, o := range blockOffs {
-		uv(uint64(o))
-		uv(uint64(len(blockFirst[i])))
-		write([]byte(blockFirst[i]))
+		iw.uv(uint64(o))
+		iw.uv(uint64(len(blockFirst[i])))
+		iw.write([]byte(blockFirst[i]))
 	}
+	return dictOff, dirOff
+}
 
-	// Documents: the temporary table and its block offsets, as it is
-	// (formats 2 and 3) or with the titles compressed (format 4).
-	docsOff := pos
+// writeDocs writes the articles: the temporary table as it is (formats
+// 2 and 3) or with the titles compressed (format 4); it returns where
+// each block of them starts.
+func (b *ftsBuilder) writeDocs(iw *indexWriter, f, docsTmp *os.File, meta *Meta) ([]uint64, error) {
 	if _, err := docsTmp.Seek(0, io.SeekStart); err != nil {
-		return err
+		return nil, err
 	}
-	offs := b.docOffs
-	if buildVersion >= 4 {
-		meta.TitleDict = b.tw.dict()
-		offs = offs[:0:0]
-		r := bufio.NewReaderSize(docsTmp, 1<<20)
-		var blk []byte
-		docs := make([]Doc, 0, docBlock)
-		for n := 0; n < meta.Docs; n += docBlock {
-			k := meta.Docs - n
-			if k > docBlock {
-				k = docBlock
-			}
-			docs = docs[:0]
-			var stream, id uint64
-			for i := 0; i < k; i++ {
-				ds, e1 := binary.ReadUvarint(r)
-				did, e2 := binary.ReadVarint(r)
-				l, e3 := binary.ReadUvarint(r)
-				if e1 != nil || e2 != nil || e3 != nil {
-					return errors.New("fulltext: article table cut short")
-				}
-				t := make([]byte, l)
-				if _, err := io.ReadFull(r, t); err != nil {
-					return err
-				}
-				stream += ds
-				id = uint64(int64(id) + did)
-				docs = append(docs, Doc{Stream: uint32(stream), PageID: id, Title: string(t)})
-			}
-			var err error
-			if blk, err = encodeDocBlock(blk[:0], docs, meta.TitleDict); err != nil {
-				return err
-			}
-			offs = append(offs, uint64(pos-docsOff))
-			write(blk)
-		}
-	} else {
-		if err := w.Flush(); err != nil {
-			return friendly(err)
+	if buildVersion < 4 {
+		if err := iw.w.Flush(); err != nil {
+			return nil, friendly(err)
 		}
 		n, err := io.Copy(f, docsTmp)
 		if err != nil {
-			return friendly(err)
+			return nil, friendly(err)
 		}
-		pos += n
+		iw.pos += n
+		return b.docOffs, nil
 	}
-	docDirOff := pos
-	uv(uint64(len(offs)))
-	for _, o := range offs {
-		uv(o)
-	}
-
-	// Places.
-	geoOff := pos
-	uv(uint64(len(b.geo)))
-	var g [12]byte
-	for _, r := range b.geo {
-		binary.LittleEndian.PutUint32(g[0:], r.doc)
-		binary.LittleEndian.PutUint32(g[4:], math.Float32bits(r.lat))
-		binary.LittleEndian.PutUint32(g[8:], math.Float32bits(r.lon))
-		write(g[:])
-	}
-
-	// Lengths.
-	if buildVersion >= 3 {
-		meta.LensOff = pos
-		write(b.lens)
-		if meta.Docs > 0 {
-			meta.AvgLen = float64(b.words) / float64(meta.Docs)
+	docsOff := iw.pos
+	meta.TitleDict = b.tw.dict()
+	var offs []uint64
+	r := bufio.NewReaderSize(docsTmp, 1<<20)
+	var blk []byte
+	docs := make([]Doc, 0, docBlock)
+	for n := 0; n < meta.Docs; n += docBlock {
+		k := meta.Docs - n
+		if k > docBlock {
+			k = docBlock
 		}
+		docs = docs[:0]
+		var stream, id uint64
+		for i := 0; i < k; i++ {
+			ds, e1 := binary.ReadUvarint(r)
+			did, e2 := binary.ReadVarint(r)
+			l, e3 := binary.ReadUvarint(r)
+			if e1 != nil || e2 != nil || e3 != nil {
+				return nil, errors.New("fulltext: article table cut short")
+			}
+			t := make([]byte, l)
+			if _, err := io.ReadFull(r, t); err != nil {
+				return nil, err
+			}
+			stream += ds
+			id = uint64(int64(id) + did)
+			docs = append(docs, Doc{Stream: uint32(stream), PageID: id, Title: string(t)})
+		}
+		var err error
+		if blk, err = encodeDocBlock(blk[:0], docs, meta.TitleDict); err != nil {
+			return nil, err
+		}
+		offs = append(offs, uint64(iw.pos-docsOff))
+		iw.write(blk)
 	}
-
-	metaOff := pos
-	b.phases["writing"] = time.Since(restStart).Seconds()
-	meta.Phases, meta.Runs, meta.RunBytes = b.phases, len(b.runs), atomic.LoadInt64(&b.runBytes)
-	meta.Seconds = time.Since(start).Seconds()
-	mj, _ := json.Marshal(meta)
-	write(mj)
-	var tr [ftsTrailer]byte
-	for i, v := range []int64{dictOff, dirOff, docsOff, docDirOff, geoOff, metaOff, int64(buildVersion)} {
-		binary.LittleEndian.PutUint64(tr[i*8:], uint64(v))
-	}
-	copy(tr[56:], ftsEnd)
-	write(tr[:])
-	if err := w.Flush(); err != nil {
-		return friendly(err)
-	}
-	return f.Sync()
+	return offs, nil
 }
 
 // A term's count in an article is kept as one of four weights: once,
