@@ -168,7 +168,8 @@ func Build(rd *dump.Reader, out, tmpDir string, opt Options) error {
 	if err := os.MkdirAll(tmpDir, 0o755); err != nil {
 		return err
 	}
-	b := &ftsBuilder{tmp: tmpDir, budget: opt.MemBudget, batch: map[string][]posting{}, oneWord: map[string]bool{}, tw: titleWords{}}
+	b := &ftsBuilder{tmp: tmpDir, budget: opt.MemBudget, oneWord: map[string]bool{}, tw: titleWords{}}
+	b.redir = newRunBatch(b, opt.MemBudget)
 	defer b.cleanup()
 	docsTmp, err := os.Create(filepath.Join(tmpDir, "docs"))
 	if err != nil {
@@ -467,8 +468,6 @@ type geoRec struct {
 type ftsBuilder struct {
 	tmp     string
 	budget  int
-	batch   map[string][]posting
-	mem     int
 	runs    []string
 	docs    *bufio.Writer
 	ndocs   uint32
@@ -484,8 +483,7 @@ type ftsBuilder struct {
 
 	lang string
 
-	flushing chan error // the run being written, if any
-	phases   map[string]float64
+	phases map[string]float64
 
 	oneWord map[string]bool // one-word titles of articles that are not disambiguation pages
 
@@ -497,6 +495,7 @@ type ftsBuilder struct {
 
 	redirects *bufio.Writer // the redirects met, to add when every article is known
 	nredir    int
+	redir     runBatch // the words of the redirects' titles
 
 	cols   []*collector // the words' lists, collected in parallel (collect.go)
 	runsMu sync.Mutex
@@ -553,47 +552,6 @@ func (b *ftsBuilder) addStream(docs []docOut) error {
 	return nil
 }
 
-// flush hands the batch to be sorted and written as a run file, in the
-// background: the workers go on reading meanwhile (they used to wait, 90
-// times in a build of English). One run is written at a time.
-func (b *ftsBuilder) flush() error {
-	w := time.Now()
-	err := b.waitFlush()
-	if b.phases != nil {
-		b.phases["waiting for runs"] += time.Since(w).Seconds()
-	}
-	if err != nil {
-		return err
-	}
-	if len(b.batch) == 0 {
-		return nil
-	}
-	batch := b.batch
-	name := b.newRun()
-	b.batch = map[string][]posting{}
-	b.mem = 0
-	done := make(chan error, 1)
-	b.flushing = done
-	go func() {
-		err := writeRun(name, batch)
-		if st, e := os.Stat(name); e == nil {
-			atomic.AddInt64(&b.runBytes, st.Size())
-		}
-		done <- err
-	}()
-	return nil
-}
-
-// waitFlush waits for the run being written, if any.
-func (b *ftsBuilder) waitFlush() error {
-	if b.flushing == nil {
-		return nil
-	}
-	err := <-b.flushing
-	b.flushing = nil
-	return err
-}
-
 func writeRun(name string, batch map[string][]posting) error {
 	terms := make([]string, 0, len(batch))
 	for t := range batch {
@@ -624,7 +582,7 @@ func writeRun(name string, batch map[string][]posting) error {
 }
 
 func (b *ftsBuilder) cleanup() {
-	b.waitFlush()
+	b.redir.wait()
 	for _, r := range b.runs {
 		os.Remove(r)
 	}
@@ -677,10 +635,11 @@ func (h *cursorHeap) Pop() interface{} {
 }
 
 func (b *ftsBuilder) write(path string, docsTmp *os.File, meta *Meta, start time.Time) error {
-	if err := b.flush(); err != nil {
+	if err := b.redir.flush(); err != nil {
 		return err
 	}
-	if err := b.waitFlush(); err != nil {
+	b.phases["waiting for runs"] += b.redir.waited.Seconds()
+	if err := b.redir.wait(); err != nil {
 		return err
 	}
 	f, err := os.Create(path)
@@ -1153,18 +1112,13 @@ func (b *ftsBuilder) addRedirects(f *os.File, rules Rules, titles *titleSets, la
 		}
 		TokenizeBreaks(title, adder(counts, titled, 3, rules, titles, nil, lang))
 		for t := range counts {
-			list, ok := b.batch[t]
-			if !ok {
-				b.mem += len(t) + 64
-			}
 			// The highest weight: another name of the article counts as
 			// much as a word it is full of (the bonus for words in the
 			// title itself is given when searching, from the title alone).
-			b.batch[t] = append(list, posting{doc, redirectTF | inTitle})
-			b.mem += 8
+			b.redir.add(t, posting{doc, redirectTF | inTitle})
 		}
-		if b.mem >= b.budget {
-			if err := b.flush(); err != nil {
+		if b.redir.full() {
+			if err := b.redir.flush(); err != nil {
 				return err
 			}
 		}

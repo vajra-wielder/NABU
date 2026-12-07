@@ -35,15 +35,38 @@ type docTerms struct {
 	terms []termTF
 }
 
-type collector struct {
+// runBatch is word lists held in memory, written out as a run when they
+// outgrow their budget.
+type runBatch struct {
 	b        *ftsBuilder
 	budget   int
-	batch    map[string][]posting
+	lists    map[string][]posting
 	mem      int
-	in       chan []docTerms
-	flushing chan error
-	err      error
+	flushing chan error    // the run being written, if any
 	waited   time.Duration // waiting for its runs to be written
+}
+
+func newRunBatch(b *ftsBuilder, budget int) runBatch {
+	return runBatch{b: b, budget: budget, lists: map[string][]posting{}}
+}
+
+// add files an article under a word.
+func (r *runBatch) add(term string, p posting) {
+	list, ok := r.lists[term]
+	if !ok {
+		r.mem += len(term) + 64
+	}
+	r.lists[term] = append(list, p)
+	r.mem += 8
+}
+
+// full reports the lists have outgrown their budget.
+func (r *runBatch) full() bool { return r.mem >= r.budget }
+
+type collector struct {
+	runBatch
+	in  chan []docTerms
+	err error
 }
 
 // split shares out an article's words among n collectors.
@@ -61,7 +84,7 @@ func (b *ftsBuilder) startCollectors(n int) *sync.WaitGroup {
 	var wg sync.WaitGroup
 	b.cols = make([]*collector, n)
 	for i := range b.cols {
-		c := &collector{b: b, budget: b.budget / n, batch: map[string][]posting{}, in: make(chan []docTerms, 4)}
+		c := &collector{runBatch: newRunBatch(b, b.budget/n), in: make(chan []docTerms, 4)}
 		b.cols[i] = c
 		wg.Add(1)
 		go func() {
@@ -79,19 +102,14 @@ func (c *collector) run() {
 		}
 		for _, d := range docs {
 			for _, t := range d.terms {
-				list, ok := c.batch[t.term]
-				if !ok {
-					c.mem += len(t.term) + 64
-				}
 				tf := t.tf
 				if t.title {
 					tf |= inTitle
 				}
-				c.batch[t.term] = append(list, posting{d.doc, tf})
-				c.mem += 8
+				c.add(t.term, posting{d.doc, tf})
 			}
 		}
-		if c.mem >= c.budget {
+		if c.full() {
 			c.err = c.flush()
 		}
 	}
@@ -103,37 +121,40 @@ func (c *collector) run() {
 	}
 }
 
-// flush writes the batch as a run, in the background (one at a time).
-func (c *collector) flush() error {
-	if err := c.wait(); err != nil {
+// flush writes the lists as a run, in the background: the workers go on
+// reading meanwhile (they used to wait, 90 times in a build of English).
+// One run is written at a time.
+func (r *runBatch) flush() error {
+	if err := r.wait(); err != nil {
 		return err
 	}
-	if len(c.batch) == 0 {
+	if len(r.lists) == 0 {
 		return nil
 	}
-	batch := c.batch
-	name := c.b.newRun()
-	c.batch, c.mem = map[string][]posting{}, 0
+	lists := r.lists
+	name := r.b.newRun()
+	r.lists, r.mem = map[string][]posting{}, 0
 	done := make(chan error, 1)
-	c.flushing = done
+	r.flushing = done
 	go func() {
-		err := writeRun(name, batch)
+		err := writeRun(name, lists)
 		if st, e := os.Stat(name); e == nil {
-			atomic.AddInt64(&c.b.runBytes, st.Size())
+			atomic.AddInt64(&r.b.runBytes, st.Size())
 		}
 		done <- err
 	}()
 	return nil
 }
 
-func (c *collector) wait() error {
-	if c.flushing == nil {
+// wait waits for the run being written, if any.
+func (r *runBatch) wait() error {
+	if r.flushing == nil {
 		return nil
 	}
 	start := time.Now()
-	err := <-c.flushing
-	c.waited += time.Since(start)
-	c.flushing = nil
+	err := <-r.flushing
+	r.waited += time.Since(start)
+	r.flushing = nil
 	return err
 }
 
