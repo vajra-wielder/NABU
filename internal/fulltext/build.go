@@ -57,8 +57,9 @@ const (
 // index built with older rules works, and is built again when asked.
 // 1: general words, pairs; 2: titles make the vocabulary, titles of 2-4
 // words; 3: every article's links and categories kept; 4: the words of
-// redirects' titles count for their articles.
-const WordRules = 4
+// redirects' titles count for their articles; 5: and are known as words
+// of their other names, which rank like words of their titles.
+const WordRules = 5
 
 // buildVersion is the format Build writes: FormatVersion, or 2 in tests
 // that check older indexes still work.
@@ -95,6 +96,7 @@ type Meta struct {
 	// HasLinks: built with every article's links and categories (Links:
 	// how many links, InCategories: how many places in categories).
 	HasLinks     bool  `json:"has_links,omitempty"`
+	AltNames     int64 `json:"alt_names,omitempty"` // words of other names (redirects) known as such
 	Links        int64 `json:"links,omitempty"`
 	InCategories int64 `json:"in_categories,omitempty"`
 }
@@ -105,7 +107,7 @@ func (m Meta) Older() bool { return m.Version < FormatVersion || m.Rules < WordR
 
 // isMarked reports a term that is not a word: a title of several words,
 // a link or a category.
-func isMarked(t string) bool { return t != "" && t[0] >= linkMark[0] }
+func isMarked(t string) bool { return t != "" && t[0] >= altMark[0] }
 
 // Progress reports streams processed out of the total.
 type Progress func(done, total int64)
@@ -712,6 +714,8 @@ func (b *ftsBuilder) mergeRuns(iw *indexWriter, meta *Meta) ([]dictEntry, error)
 				continue
 			}
 			meta.Links += int64(df)
+		case strings.HasPrefix(term, altMark):
+			meta.AltNames += int64(df)
 		case strings.HasPrefix(term, catMark):
 			meta.InCategories += int64(df)
 		case rareNoise(term, b.lang, df):
@@ -747,7 +751,7 @@ func (b *ftsBuilder) mergeRuns(iw *indexWriter, meta *Meta) ([]dictEntry, error)
 			list = appendList(list[:0], docs)
 			iw.write(list)
 		}
-		if !strings.HasPrefix(term, linkMark) && !strings.HasPrefix(term, catMark) {
+		if !strings.HasPrefix(term, linkMark) && !strings.HasPrefix(term, catMark) && !strings.HasPrefix(term, altMark) {
 			meta.Postings += int64(len(docs))
 		}
 		dict = append(dict, dictEntry{term, uint32(len(docs)), uint64(off), uint64(iw.pos - off)})

@@ -297,6 +297,7 @@ func (ix *Index) search(q string, offset, limit int, first []Doc) (*Result, erro
 			form[f] = true
 		}
 	}
+	alt := ix.altNames(used)
 	hits := make([]Hit, 0, top)
 	for _, c := range cands[:top] {
 		d, err := ix.Doc(c.doc)
@@ -318,6 +319,14 @@ func (ix *Index) search(q string, offset, limit int, first []Doc) (*Result, erro
 					inTitle++
 				}
 			})
+			// or in another name of the article ("NYC Subway"), when it
+			// has two of the words or more: one is no sign ("swine flu"
+			// for Swine influenza, "stomach flu" for Gastroenteritis); an
+			// article whose other name is the search comes first anyway
+			// (TitleDoc)
+			if a := alt[c.doc]; a > inTitle && a >= 2 {
+				inTitle = a
+			}
 			h.Score += titleBoost * float64(inTitle)
 		}
 		hits = append(hits, h)
@@ -471,4 +480,34 @@ func best(cs []cand, k int) []cand {
 	}
 	sort.Slice(h, func(i, j int) bool { return h[i].score > h[j].score })
 	return h
+}
+
+// altNames counts, for each article, how many of the searched words are
+// in one of its other names (its redirects' titles), for the bonus words
+// of its title get. Indexes built before they were known have none.
+func (ix *Index) altNames(words []*qword) map[uint32]int {
+	alt := map[uint32]int{}
+	if ix.Meta.AltNames == 0 {
+		return alt
+	}
+	for _, w := range words {
+		seen := map[uint32]bool{}
+		for _, f := range w.forms {
+			row, ok, err := ix.lookup(altMark + f)
+			if err != nil || !ok {
+				continue
+			}
+			ps, err := ix.postings(row)
+			if err != nil {
+				continue
+			}
+			for _, p := range ps {
+				if !seen[p.doc] {
+					seen[p.doc] = true
+					alt[p.doc]++
+				}
+			}
+		}
+	}
+	return alt
 }

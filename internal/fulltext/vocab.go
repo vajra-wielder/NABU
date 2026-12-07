@@ -36,6 +36,7 @@ const (
 	articleShare  = 0.002  // the same, for a word that is itself the title of an article
 	pairShare     = 0.018  // for a pair, one word must be in titles at least this often
 	phraseMark    = "\xff" // phrase terms start with it: after every word, in byte order
+	altMark       = "\xfc" // terms of the articles with a word in another name of theirs (a redirect): altMark + the word
 	linkMark      = "\xfd" // terms of the articles linking to a title: linkMark + the title
 	catMark       = "\xfe" // terms of the articles in a category: catMark + its name
 	minPhraseDocs = 5

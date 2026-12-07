@@ -6,6 +6,7 @@ import (
 	"io"
 	"os"
 	"sort"
+	"strings"
 )
 
 // The titles of redirects are other names of their articles, searched
@@ -70,9 +71,13 @@ func (b *ftsBuilder) addRedirects(f *os.File, rules Rules, titles *titleSets, la
 		TokenizeBreaks(title, adder(counts, titled, 3, rules, titles, nil, lang))
 		for t := range counts {
 			// The highest weight: another name of the article counts as
-			// much as a word it is full of (the bonus for words in the
-			// title itself is given when searching, from the title alone).
+			// much as a word it is full of.
 			b.redir.add(t, posting{doc, redirectTF | inTitle})
+			if !strings.HasPrefix(t, phraseMark) {
+				// known as a word of another name of the article, for the
+				// bonus words of titles get when ranking (search.go)
+				b.redir.add(altMark+t, posting{doc, 1})
+			}
 		}
 		if b.redir.full() {
 			if err := b.redir.flush(); err != nil {

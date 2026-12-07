@@ -626,3 +626,31 @@ func TestEstimateFactor(t *testing.T) {
 		}
 	}
 }
+
+// The words of another name, two or more of them searched, rank as the
+// words of a title do.
+func TestOtherNamesRank(t *testing.T) {
+	rd := openDump(t, "../../testdata", "testwiki")
+	out := filepath.Join(t.TempDir(), "t.nfts")
+	if err := Build(rd, out, t.TempDir(), Options{Workers: 2, MemBudget: 4000}); err != nil {
+		t.Fatal(err)
+	}
+	ix, err := Open(out, rd.Files)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer ix.Close()
+	if ix.Meta.AltNames == 0 {
+		t.Fatal("no other names kept")
+	}
+	alt := ix.altNames([]*qword{{forms: []string{"nebo"}}, {forms: []string{"deity"}}})
+	found := false
+	for doc, n := range alt {
+		if d, _ := ix.Doc(doc); d.Title == "Nabu" && n == 2 {
+			found = true
+		}
+	}
+	if !found {
+		t.Fatalf("Nabu's other name not found: %v", alt)
+	}
+}
