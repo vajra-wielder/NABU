@@ -89,7 +89,7 @@ func Checkout(dir string) string {
 		return ""
 	}
 	for {
-		if isCheckout(d) {
+		if IsCheckout(d) {
 			return d
 		}
 		up := filepath.Dir(d)
@@ -100,7 +100,8 @@ func Checkout(dir string) string {
 	}
 }
 
-func isCheckout(dir string) bool {
+// IsCheckout reports whether dir is (the top of) NABU's source code.
+func IsCheckout(dir string) bool {
 	f, err := os.Open(filepath.Join(dir, "go.mod"))
 	if err != nil {
 		return false

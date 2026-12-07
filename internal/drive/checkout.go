@@ -1,9 +1,7 @@
 package drive
 
 import (
-	"bufio"
 	"github.com/vajra-wielder/nabu/internal/testfolder"
-	"os"
 	"path/filepath"
 	"strings"
 )
@@ -24,7 +22,7 @@ import (
 const TestFolder = testfolder.Name
 
 // TestEnv names the variable holding a test folder outside the checkout.
-const TestEnv = "NABU_TEST"
+const TestEnv = testfolder.Env
 
 // TestFolderSet returns the folder NABU_TEST names, if it is set.
 func TestFolderSet() string { return testfolder.FromEnv() }
@@ -32,26 +30,10 @@ func TestFolderSet() string { return testfolder.FromEnv() }
 // IsTestFolder reports whether a folder name is that of a test folder.
 func IsTestFolder(name string) bool { return testfolder.IsName(name) }
 
-// IsCheckout reports whether dir is (the top of) NABU's source code.
-func IsCheckout(dir string) bool {
-	f, err := os.Open(filepath.Join(dir, "go.mod"))
-	if err != nil {
-		return false
-	}
-	defer f.Close()
-	sc := bufio.NewScanner(f)
-	for sc.Scan() {
-		if line := strings.TrimSpace(sc.Text()); strings.HasPrefix(line, "module ") {
-			return strings.TrimSpace(strings.TrimPrefix(line, "module ")) == "github.com/vajra-wielder/nabu"
-		}
-	}
-	return false
-}
-
 // checkoutOf returns the checkout dir is in (or is), if any.
 func checkoutOf(dir string) string {
 	for d := abs(dir); ; d = filepath.Dir(d) {
-		if IsCheckout(d) {
+		if testfolder.IsCheckout(d) {
 			return d
 		}
 		if filepath.Dir(d) == d {
@@ -83,19 +65,12 @@ func awayFromSource(root string) (string, bool) {
 			return root, false // in the test folder NABU_TEST names
 		}
 	}
-	if c := checkoutOf(root); c != "" {
-		if t := testfolder.Beside(c); t != "" {
-			return t, true
-		}
-	}
-	if t := TestFolderSet(); t != "" {
-		if rel, err := filepath.Rel(t, abs(root)); err == nil && !strings.HasPrefix(rel, "..") {
-			return root, false // in the test folder NABU_TEST names
-		}
-	}
 	c := checkoutOf(root)
 	if c == "" {
 		return root, false
+	}
+	if t := testfolder.Beside(c); t != "" {
+		return t, true
 	}
 	rel, err := filepath.Rel(c, abs(root))
 	if err == nil && rel != "." {
