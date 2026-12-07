@@ -1,13 +1,8 @@
 package fulltext
 
 import (
-	"fmt"
-	"os"
-	"path/filepath"
 	"runtime"
 	"sync"
-	"sync/atomic"
-	"time"
 )
 
 // The words' lists of articles are collected in parallel: each word goes
@@ -34,34 +29,6 @@ type docTerms struct {
 	doc   uint32
 	terms []termTF
 }
-
-// runBatch is word lists held in memory, written out as a run when they
-// outgrow their budget.
-type runBatch struct {
-	b        *ftsBuilder
-	budget   int
-	lists    map[string][]posting
-	mem      int
-	flushing chan error    // the run being written, if any
-	waited   time.Duration // waiting for its runs to be written
-}
-
-func newRunBatch(b *ftsBuilder, budget int) runBatch {
-	return runBatch{b: b, budget: budget, lists: map[string][]posting{}}
-}
-
-// add files an article under a word.
-func (r *runBatch) add(term string, p posting) {
-	list, ok := r.lists[term]
-	if !ok {
-		r.mem += len(term) + 64
-	}
-	r.lists[term] = append(list, p)
-	r.mem += 8
-}
-
-// full reports the lists have outgrown their budget.
-func (r *runBatch) full() bool { return r.mem >= r.budget }
 
 type collector struct {
 	runBatch
@@ -119,51 +86,4 @@ func (c *collector) run() {
 	if c.err == nil {
 		c.err = c.wait()
 	}
-}
-
-// flush writes the lists as a run, in the background: the workers go on
-// reading meanwhile (they used to wait, 90 times in a build of English).
-// One run is written at a time.
-func (r *runBatch) flush() error {
-	if err := r.wait(); err != nil {
-		return err
-	}
-	if len(r.lists) == 0 {
-		return nil
-	}
-	lists := r.lists
-	name := r.b.newRun()
-	r.lists, r.mem = map[string][]posting{}, 0
-	done := make(chan error, 1)
-	r.flushing = done
-	go func() {
-		err := writeRun(name, lists)
-		if st, e := os.Stat(name); e == nil {
-			atomic.AddInt64(&r.b.runBytes, st.Size())
-		}
-		done <- err
-	}()
-	return nil
-}
-
-// wait waits for the run being written, if any.
-func (r *runBatch) wait() error {
-	if r.flushing == nil {
-		return nil
-	}
-	start := time.Now()
-	err := <-r.flushing
-	r.waited += time.Since(start)
-	r.flushing = nil
-	return err
-}
-
-// newRun names the next run. Runs are merged in the order of their
-// names, and a collector's runs hold its words' articles in order.
-func (b *ftsBuilder) newRun() string {
-	b.runsMu.Lock()
-	defer b.runsMu.Unlock()
-	name := filepath.Join(b.tmp, fmt.Sprintf("run-%05d", len(b.runs)))
-	b.runs = append(b.runs, name)
-	return name
 }

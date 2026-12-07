@@ -556,86 +556,12 @@ func (b *ftsBuilder) addStream(docs []docOut) error {
 	return nil
 }
 
-func writeRun(name string, batch map[string][]posting) error {
-	terms := make([]string, 0, len(batch))
-	for t := range batch {
-		terms = append(terms, t)
-	}
-	sort.Strings(terms)
-	f, err := os.Create(name)
-	if err != nil {
-		return err
-	}
-	w := bufio.NewWriterSize(f, 1<<20)
-	var tmp [binary.MaxVarintLen64]byte
-	for _, t := range terms {
-		list := batch[t]
-		w.Write(tmp[:binary.PutUvarint(tmp[:], uint64(len(t)))])
-		w.WriteString(t)
-		w.Write(tmp[:binary.PutUvarint(tmp[:], uint64(len(list)))])
-		for _, p := range list {
-			w.Write(tmp[:binary.PutUvarint(tmp[:], uint64(p.doc))])
-			w.WriteByte(p.tf)
-		}
-	}
-	if err := w.Flush(); err != nil {
-		f.Close()
-		return friendly(err)
-	}
-	return f.Close()
-}
-
 func (b *ftsBuilder) cleanup() {
 	b.redir.wait()
 	for _, r := range b.runs {
 		os.Remove(r)
 	}
 	os.Remove(filepath.Join(b.tmp, "docs"))
-}
-
-type runCursor struct {
-	f    *os.File
-	r    *bufio.Reader
-	term string
-	n    uint64
-	ok   bool
-}
-
-func (c *runCursor) advance() error {
-	l, err := binary.ReadUvarint(c.r)
-	if err == io.EOF {
-		c.ok = false
-		return nil
-	}
-	if err != nil {
-		return err
-	}
-	buf := make([]byte, l)
-	if _, err := io.ReadFull(c.r, buf); err != nil {
-		return err
-	}
-	c.term = string(buf)
-	c.n, err = binary.ReadUvarint(c.r)
-	c.ok = err == nil
-	return err
-}
-
-type cursorHeap []*runCursor
-
-func (h cursorHeap) Len() int { return len(h) }
-func (h cursorHeap) Less(i, j int) bool {
-	if h[i].term != h[j].term {
-		return h[i].term < h[j].term
-	}
-	return h[i].f.Name() < h[j].f.Name() // earlier runs hold earlier docs
-}
-func (h cursorHeap) Swap(i, j int)       { h[i], h[j] = h[j], h[i] }
-func (h *cursorHeap) Push(x interface{}) { *h = append(*h, x.(*runCursor)) }
-func (h *cursorHeap) Pop() interface{} {
-	old := *h
-	x := old[len(old)-1]
-	*h = old[:len(old)-1]
-	return x
 }
 
 func (b *ftsBuilder) write(path string, docsTmp *os.File, meta *Meta, start time.Time) error {
