@@ -187,7 +187,7 @@ func Build(rd *dump.Reader, out, tmpDir string, opt Options) error {
 
 	site := rd.Site()
 	lang := Lang(rd.Files.DB, site)
-	rules := NewRules(Stopwords(lang), CapitalNames(lang))
+	rules := rulesFor(lang)
 	var titles *titleSets
 	if opt.Titles != nil {
 		titles = opt.Titles.sets
@@ -335,6 +335,9 @@ type streamResult struct {
 	redirects [][2]string // a redirect's title and the title it leads to
 	err       error
 }
+
+// rulesFor are the rules of a language's little words.
+func rulesFor(lang string) Rules { return NewRules(Stopwords(lang), CapitalNames(lang)) }
 
 // Lang is the language of a wiki, for its list of little words.
 func Lang(db string, site *dump.Siteinfo) string {
@@ -960,7 +963,7 @@ type Titles struct {
 func ReadTitles(rd *dump.Reader) *Titles {
 	start := time.Now()
 	lang := Lang(rd.Files.DB, rd.Site())
-	sets := newTitleSets(rd.Index, NewRules(Stopwords(lang), CapitalNames(lang)))
+	sets := newTitleSets(rd.Index, rulesFor(lang))
 	return &Titles{sets: sets, took: time.Since(start)}
 }
 
@@ -972,21 +975,19 @@ func ReadTitles(rd *dump.Reader) *Titles {
 // time of reading; and without the titles a sample ran 1.6 times faster
 // than the build (its tables of words fit in the processor's cache).
 func Estimate(rd *dump.Reader, d time.Duration, titles ...*Titles) (time.Duration, bool) {
+	// The titles' time counts when they are read for this estimate (the
+	// build will read them again), not when they were read before it.
 	var t *Titles
+	took := time.Duration(0)
 	if len(titles) > 0 && titles[0] != nil {
 		t = titles[0]
 	} else {
 		t = ReadTitles(rd)
+		took = t.took
 	}
 	reading, ok := MeasureBuild(rd.Index, buildSample(rd, t.sets), 0, d)
 	if !ok {
 		return 0, false
-	}
-	took := time.Duration(0)
-	if len(titles) == 0 || titles[0] == nil {
-		took = t.took // read for this estimate: the build will read them again
-	} else {
-		took = 0 // already read, before the estimate
 	}
 	// Merging the lists and writing the index come after: about a fifth
 	// more (English, measured by the build's phases).
@@ -1000,7 +1001,7 @@ func Estimate(rd *dump.Reader, d time.Duration, titles ...*Titles) (time.Duratio
 func buildSample(rd *dump.Reader, sets *titleSets) func() (func(uint32), func()) {
 	site := rd.Site()
 	lang := Lang(rd.Files.DB, site)
-	rules := NewRules(Stopwords(lang), CapitalNames(lang))
+	rules := rulesFor(lang)
 	n := collectors()
 	return func() (func(uint32), func()) {
 		wr := rd
