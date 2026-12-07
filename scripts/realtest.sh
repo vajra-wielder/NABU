@@ -177,6 +177,25 @@ serve)
 		peak=$(awk '/VmHWM/{print int($2/1024)}' "/proc/$SRV/status" 2>/dev/null)
 	fi
 	say "[memory] server peak RSS ${peak:-n/a}${peak:+ MB}"
+
+	# Pictures kept for reading offline: what NABU says of them, and the
+	# whole-wiki download's own record (pictures/<wiki>/job.json).
+	st=$(curl -s --max-time 20 "http://127.0.0.1:$PORT/nabu/api/status")
+	line=$(printf '%s' "$st" | tr '{' '\n' | grep "\"wiki\":\"$WIKI\"" | grep -o '"line":"[^"]*"' | head -1 | sed 's/^"line":"//; s/"$//')
+	say "[pictures] ${line:-none kept}"
+	job="$DRIVE/pictures/$WIKI/job.json"
+	if [ -f "$job" ]; then
+		num() { grep -o "\"$1\": *[0-9.]*" "$job" | head -1 | sed 's/.*: *//'; }
+		boolv() { grep -o "\"$1\": *[a-z]*" "$job" | head -1 | sed 's/.*: *//'; }
+		mode=$(grep -o '"mode": *"[^"]*"' "$job" | sed 's/.*: *"//; s/"$//; s/^lead$/main/; s/^all$/every/')
+		fetched=$(num fetched); missing=$(num missing); secs=$(num seconds)
+		pass=$(num pass); stream=$(num stream); streams=$(num streams)
+		rate=$(awk -v f="${fetched:-0}" -v s="${secs:-0}" 'BEGIN{ if (s > 0) printf "%d", f*3600/s; else print "-" }')
+		hours=$(awk -v s="${secs:-0}" 'BEGIN{ printf "%.1f", s/3600 }')
+		say "[pictures job] $mode pictures: ${fetched:-0} downloaded, ${missing:-0} not on Wikimedia, in ${hours} h of running (${rate} an hour); pass $(( ${pass:-0} + 1 )) of 3 (long articles first), bundle ${stream:-0} of ${streams:-?}; Essentials first: $( [ "$(boolv first_done)" = true ] && echo done || echo not yet ); finished: $(boolv done)"
+	else
+		say "[pictures job] none started (the home page's Keep main pictures, or: nabu pictures $WIKI)"
+	fi
 	kill $SRV 2>/dev/null
 	;;
 *) echo "unknown step $step"; exit 2 ;;
