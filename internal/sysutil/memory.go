@@ -2,7 +2,6 @@ package sysutil
 
 import (
 	"bufio"
-	"os"
 	"strconv"
 	"strings"
 )
@@ -11,16 +10,6 @@ import (
 // (Windows and Linux say; small machines such as a Raspberry Pi with 1 GB
 // run Linux).
 func TotalMemory() int64 { return totalMemory() }
-
-// linuxMemory reads /proc/meminfo (0 where there is none: macOS).
-func linuxMemory() int64 {
-	f, err := os.Open("/proc/meminfo")
-	if err != nil {
-		return 0
-	}
-	defer f.Close()
-	return memTotal(bufio.NewScanner(f))
-}
 
 func memTotal(sc *bufio.Scanner) int64 {
 	for sc.Scan() {
