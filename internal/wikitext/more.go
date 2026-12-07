@@ -2,6 +2,7 @@ package wikitext
 
 import (
 	"regexp"
+	"strconv"
 	"strings"
 )
 
@@ -343,4 +344,149 @@ func init() {
 		}
 		return s
 	}, "etymology")
+}
+
+// countryCodes: the three-letter codes of sports tables ({{FRA}},
+// {{flagIOC2|FRA|...}}) and the countries they name.
+var countryCodes = map[string]string{
+	"aus": "Australia", "aut": "Austria", "bel": "Belgium", "blr": "Belarus", "bra": "Brazil", "bul": "Bulgaria",
+	"can": "Canada", "chi": "Chile", "chn": "China", "col": "Colombia", "cro": "Croatia", "cub": "Cuba",
+	"cze": "Czech Republic", "den": "Denmark", "egy": "Egypt", "esp": "Spain", "est": "Estonia", "eth": "Ethiopia",
+	"fin": "Finland", "fra": "France", "frg": "West Germany", "gbr": "Great Britain", "gdr": "East Germany", "ger": "Germany",
+	"gre": "Greece", "hun": "Hungary", "ind": "India", "irl": "Ireland", "iri": "Iran", "isl": "Iceland", "isr": "Israel",
+	"ita": "Italy", "jam": "Jamaica", "jpn": "Japan", "kaz": "Kazakhstan", "ken": "Kenya", "kor": "South Korea",
+	"lat": "Latvia", "ltu": "Lithuania", "lux": "Luxembourg", "mex": "Mexico", "ned": "Netherlands", "ngr": "Nigeria",
+	"nor": "Norway", "nzl": "New Zealand", "pol": "Poland", "por": "Portugal", "prk": "North Korea", "rou": "Romania",
+	"rsa": "South Africa", "rus": "Russia", "slo": "Slovenia", "srb": "Serbia", "sui": "Switzerland", "svk": "Slovakia",
+	"swe": "Sweden", "tch": "Czechoslovakia", "tur": "Turkey", "ukr": "Ukraine", "urs": "Soviet Union", "usa": "United States",
+	"yug": "Yugoslavia", "arg": "Argentina", "uru": "Uruguay", "per": "Peru", "ven": "Venezuela", "ecu": "Ecuador",
+	"pak": "Pakistan", "ban": "Bangladesh", "sri": "Sri Lanka", "tha": "Thailand", "vie": "Vietnam", "ina": "Indonesia",
+	"mas": "Malaysia", "phi": "Philippines", "sgp": "Singapore", "tpe": "Chinese Taipei", "hkg": "Hong Kong",
+	"mar": "Morocco", "alg": "Algeria", "tun": "Tunisia", "cmr": "Cameroon", "gha": "Ghana", "civ": "Ivory Coast",
+	"sen": "Senegal", "geo": "Georgia", "arm": "Armenia", "aze": "Azerbaijan", "uzb": "Uzbekistan", "mda": "Moldova",
+	"bih": "Bosnia and Herzegovina", "mkd": "North Macedonia", "mne": "Montenegro", "alb": "Albania", "cyp": "Cyprus",
+	"eun": "Unified Team", "roc": "ROC", "aho": "Netherlands Antilles", "pur": "Puerto Rico", "dom": "Dominican Republic",
+}
+
+func init() {
+	// Medal tables: {{gold1}} is a gold cell with 1 in it.
+	medal := func(bg, n string) handler {
+		return func(r *renderer, c *call) string {
+			return `style="background:` + bg + `;text-align:center" | ` + firstNonEmpty(c.arg(0), n)
+		}
+	}
+	for _, m := range []struct{ name, bg string }{{"gold", "#F7F6A8"}, {"silver", "#DCE5E5"}, {"bronze", "#FFDAB9"}} {
+		for n := 1; n <= 3; n++ {
+			k := strconv.Itoa(n)
+			reg(medal(m.bg, k), m.name+k, m.name+"0"+k)
+		}
+	}
+	reg(func(r *renderer, c *call) string {
+		// {{post-nominals|country=GBR|OBE|FRS}}: the letters after a name
+		var ls []string
+		for _, a := range c.pos {
+			if a = strings.TrimSpace(a); a != "" {
+				ls = append(ls, a)
+			}
+		}
+		if len(ls) == 0 {
+			return ""
+		}
+		return "<small>" + strings.Join(ls, " ") + "</small>"
+	}, "post-nominals", "postnominals", "post-nominal")
+	reg(func(r *renderer, c *call) string {
+		// {{height|m=1.85}} or {{height|ft=6|in=1}}
+		if m := c.get("m"); m != "" {
+			if f, err := strconv.ParseFloat(m, 64); err == nil {
+				in := f / 0.0254
+				return m + "&nbsp;m (" + strconv.Itoa(int(in)/12) + "&nbsp;ft " + strconv.Itoa(int(in+0.5)%12) + "&nbsp;in)"
+			}
+			return m + "&nbsp;m"
+		}
+		if cm := c.get("cm"); cm != "" {
+			return cm + "&nbsp;cm"
+		}
+		ft, in := c.get("ft"), c.get("in")
+		if ft == "" && in == "" {
+			return ""
+		}
+		s := ""
+		if ft != "" {
+			s = ft + "&nbsp;ft"
+		}
+		if in != "" {
+			s = strings.TrimSpace(s + " " + in + "&nbsp;in")
+		}
+		f, _ := strconv.ParseFloat(firstNonEmpty(ft, "0"), 64)
+		i, _ := strconv.ParseFloat(firstNonEmpty(in, "0"), 64)
+		if m := (f*12 + i) * 0.0254; m > 0 {
+			s += " (" + strconv.FormatFloat(m, 'f', 2, 64) + "&nbsp;m)"
+		}
+		return s
+	}, "height")
+	country := func(r *renderer, c *call, code string) string {
+		name, ok := countryCodes[strings.ToLower(strings.TrimSpace(code))]
+		if !ok {
+			return code
+		}
+		return "[[" + name + "]]"
+	}
+	for code := range countryCodes {
+		code := code
+		reg(func(r *renderer, c *call) string {
+			if len(c.pos)+len(c.named) > 0 {
+				return r.fallback(c) // a template of that name doing something else
+			}
+			return country(r, c, code)
+		}, code)
+	}
+	reg(func(r *renderer, c *call) string { return country(r, c, c.arg(0)) },
+		"flagioc", "flagioc2", "flagioc2team", "flagiocathlete", "flagioc2athlete", "country alias", "flagcountry iso")
+	reg(func(r *renderer, c *call) string {
+		// {{death year and age|2020|1950}}: 2020 (aged 69–70)
+		d, b := c.arg(0), c.arg(1)
+		dy, e1 := strconv.Atoi(strings.TrimSpace(d))
+		by, e2 := strconv.Atoi(strings.TrimSpace(b))
+		if e1 != nil || e2 != nil || dy < by {
+			return d
+		}
+		return d + " (aged " + strconv.Itoa(dy-by-1) + "–" + strconv.Itoa(dy-by) + ")"
+	}, "death year and age")
+	reg(func(r *renderer, c *call) string {
+		if c.arg(0) != "" {
+			return "''née'' " + c.arg(0)
+		}
+		return "''née''"
+	}, "nee", "née")
+	season := func(league string) handler {
+		return func(r *renderer, c *call) string {
+			y := c.arg(0)
+			if y == "" {
+				return ""
+			}
+			return "[[" + y + " " + league + " season|" + firstNonEmpty(c.arg(1), y) + "]]"
+		}
+	}
+	reg(season("NFL"), "nfl year", "nflyr")
+	reg(season("Major League Baseball"), "mlby", "mlb year")
+	reg(season("NBA"), "nba year")
+	reg(season("NHL"), "nhl year")
+	reg(func(r *renderer, c *call) string {
+		// {{stn|Paddington}}: Paddington railway station
+		if c.arg(0) == "" {
+			return ""
+		}
+		return "[[" + c.arg(0) + " " + firstNonEmpty(c.arg(1), "railway station") + "|" + c.arg(0) + "]]"
+	}, "stn", "rws")
+	reg(func(r *renderer, c *call) string {
+		var ps []string
+		if c.arg(0) != "" {
+			ps = append(ps, "IATA: "+c.arg(0))
+		}
+		if c.arg(1) != "" {
+			ps = append(ps, "ICAO: "+c.arg(1))
+		}
+		return strings.Join(ps, " · ")
+	}, "airport codes")
+	reg(drop, "0", "00", "000", "updated", "collegeprimarystyle", "collegesecondarystyle", "collegeprimarycolor")
 }

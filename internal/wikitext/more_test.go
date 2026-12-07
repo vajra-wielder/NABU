@@ -113,3 +113,21 @@ func TestDrugBox(t *testing.T) {
 		}
 	}
 }
+
+func TestSportsAndPeopleTemplates(t *testing.T) {
+	for _, c := range []struct{ src, want string }{
+		{"{|\n|-\n| {{gold1}} || Name\n|}", `style="background:#F7F6A8;text-align:center">1</td>`},
+		{"Sir Isaac Newton {{post-nominals|country=GBR|PRS}}", "<small>PRS</small>"},
+		{"Tall: {{height|m=1.85}}", "1.85&nbsp;m (6&nbsp;ft 1&nbsp;in)"},
+		{"Tall: {{height|ft=6|in=1}}", "6&nbsp;ft 1&nbsp;in (1.85&nbsp;m)"},
+		{"Won by {{FRA}}", `<a href="/w/France"`},
+		{"Team {{flagIOC2|RUS|1996 Summer}}", `<a href="/w/Russia"`},
+		{"Died {{death year and age|2020|1950}}.", "2020 (aged 69–70)"},
+		{"Marie Curie ({{nee|Skłodowska}})", "<i>née</i> Skłodowska"},
+		{"In {{nfl year|1999}}", `1999 NFL season`},
+		{"At {{stn|Paddington}}", `href="/w/Paddington_railway_station"`},
+		{"{{airport codes|LHR|EGLL}}", "IATA: LHR · ICAO: EGLL"},
+	} {
+		has(t, render(t, c.src).HTML, c.want)
+	}
+}
