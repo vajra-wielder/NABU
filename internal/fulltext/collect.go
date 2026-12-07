@@ -2,7 +2,7 @@ package fulltext
 
 import (
 	"runtime"
-	"sync"
+	"time"
 )
 
 // The words' lists of articles are collected in parallel: each word goes
@@ -47,19 +47,42 @@ func split(terms []termTF, n int) [][]termTF {
 }
 
 // startCollectors starts n collectors sharing the memory budget.
-func (b *ftsBuilder) startCollectors(n int) *sync.WaitGroup {
-	var wg sync.WaitGroup
+func (b *ftsBuilder) startCollectors(n int) {
 	b.cols = make([]*collector, n)
 	for i := range b.cols {
 		c := &collector{runBatch: newRunBatch(b, b.budget/n), in: make(chan []docTerms, 4)}
 		b.cols[i] = c
-		wg.Add(1)
+		b.colsDone.Add(1)
 		go func() {
-			defer wg.Done()
+			defer b.colsDone.Done()
 			c.run()
 		}()
 	}
-	return &wg
+}
+
+// closeCollectors ends the collectors (every way out of the reading) and
+// reports the first error one of them met.
+func (b *ftsBuilder) closeCollectors() error {
+	var err error
+	b.colsClosed.Do(func() {
+		for _, c := range b.cols {
+			close(c.in)
+		}
+		b.colsDone.Wait()
+		var waited time.Duration
+		for _, c := range b.cols {
+			if c.waited > waited {
+				waited = c.waited
+			}
+		}
+		b.phases["waiting for runs"] += waited.Seconds()
+	})
+	for _, c := range b.cols {
+		if c.err != nil && err == nil {
+			err = c.err
+		}
+	}
+	return err
 }
 
 func (c *collector) run() {

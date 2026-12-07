@@ -197,35 +197,41 @@ func Build(rd *dump.Reader, out, tmpDir string, opt Options) error {
 	setMemoryCeiling(opt.MemBudget)
 	b.phases = map[string]float64{"titles": time.Since(start).Seconds()}
 	readStart := time.Now()
-	total := rd.Index.StreamCount()
-	nCols := collectors()
-	colsDone := b.startCollectors(nCols)
-	var closeOnce sync.Once
-	// closeCols ends the collectors (every way out of the reading) and
-	// reports the first error one of them met.
-	closeCols := func() error {
-		var err error
-		closeOnce.Do(func() {
-			for _, c := range b.cols {
-				close(c.in)
-			}
-			colsDone.Wait()
-			var waited time.Duration
-			for _, c := range b.cols {
-				if c.waited > waited {
-					waited = c.waited
-				}
-			}
-			b.phases["waiting for runs"] += waited.Seconds()
-		})
-		for _, c := range b.cols {
-			if c.err != nil && err == nil {
-				err = c.err
-			}
-		}
+	b.startCollectors(collectors())
+	defer b.closeCollectors()
+	scan := func(wr *dump.Reader, s uint32, admitted map[string]bool) streamResult {
+		return scanStream(wr, site, s, rules, lang, titles, admitted)
+	}
+	if err := b.read(rd, opt, scan); err != nil {
 		return err
 	}
-	defer closeCols()
+	if err := b.closeCollectors(); err != nil {
+		return err
+	}
+	if err := b.docs.Flush(); err != nil {
+		return err
+	}
+	b.phases["reading"] = time.Since(readStart).Seconds()
+	redirStart := time.Now()
+	if err := b.addRedirects(redirTmp, rules, titles, lang); err != nil {
+		return err
+	}
+	b.phases["redirects"] = time.Since(redirStart).Seconds()
+	b.lang = lang
+	meta := &Meta{Rules: WordRules, Version: buildVersion, Lang: lang, Stopwords: Stopwords(lang), Capital: CapitalNames(lang), Docs: int(b.ndocs), Geo: len(b.geo), Sources: dump.SourcesOf(rd.Files), Built: time.Now().UTC(), HasLinks: true}
+	tmpOut := out + ".tmp"
+	if err := b.write(tmpOut, docsTmp, meta, start); err != nil {
+		os.Remove(tmpOut)
+		return err
+	}
+	return os.Rename(tmpOut, out)
+}
+
+// read reads the articles of every bundle (every opt.Every-th in
+// studies) with opt.Workers workers, and hands them on in the order of
+// the dump: their words to the collectors, the rest to addStream.
+func (b *ftsBuilder) read(rd *dump.Reader, opt Options, scan func(wr *dump.Reader, s uint32, admitted map[string]bool) streamResult) error {
+	total := rd.Index.StreamCount()
 	jobs := make(chan uint32, opt.Workers*2)
 	results := make(chan streamResult, opt.Workers*2)
 	var wg sync.WaitGroup
@@ -240,9 +246,9 @@ func Build(rd *dump.Reader, out, tmpDir string, opt Options) error {
 			}
 			admitted := map[string]bool{}
 			for s := range jobs {
-				res := scanStream(wr, site, s, rules, lang, titles, admitted)
+				res := scan(wr, s, admitted)
 				for i := range res.docs {
-					res.docs[i].parts = split(res.docs[i].terms, nCols)
+					res.docs[i].parts = split(res.docs[i].terms, len(b.cols))
 					res.docs[i].terms = nil
 				}
 				results <- res
@@ -307,26 +313,7 @@ func Build(rd *dump.Reader, out, tmpDir string, opt Options) error {
 	if int(next) < total {
 		return errors.New("fulltext: not every stream was read")
 	}
-	if err := closeCols(); err != nil {
-		return err
-	}
-	if err := b.docs.Flush(); err != nil {
-		return err
-	}
-	b.phases["reading"] = time.Since(readStart).Seconds()
-	redirStart := time.Now()
-	if err := b.addRedirects(redirTmp, rules, titles, lang); err != nil {
-		return err
-	}
-	b.phases["redirects"] = time.Since(redirStart).Seconds()
-	b.lang = lang
-	meta := &Meta{Rules: WordRules, Version: buildVersion, Lang: lang, Stopwords: Stopwords(lang), Capital: CapitalNames(lang), Docs: int(b.ndocs), Geo: len(b.geo), Sources: dump.SourcesOf(rd.Files), Built: time.Now().UTC(), HasLinks: true}
-	tmpOut := out + ".tmp"
-	if err := b.write(tmpOut, docsTmp, meta, start); err != nil {
-		os.Remove(tmpOut)
-		return err
-	}
-	return os.Rename(tmpOut, out)
+	return nil
 }
 
 type streamResult struct {
@@ -501,8 +488,10 @@ type ftsBuilder struct {
 	nredir    int
 	redir     runBatch // the words of the redirects' titles
 
-	cols   []*collector // the words' lists, collected in parallel (collect.go)
-	runsMu sync.Mutex
+	cols       []*collector // the words' lists, collected in parallel (collect.go)
+	colsDone   sync.WaitGroup
+	colsClosed sync.Once
+	runsMu     sync.Mutex
 }
 
 // titleDoc: an article's number by the hash of its title.
