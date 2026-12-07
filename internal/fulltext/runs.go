@@ -8,7 +8,6 @@ import (
 	"os"
 	"path/filepath"
 	"sort"
-	"sync/atomic"
 	"time"
 )
 
@@ -62,7 +61,7 @@ func (r *runBatch) flush() error {
 	go func() {
 		err := writeRun(name, lists)
 		if st, e := os.Stat(name); e == nil {
-			atomic.AddInt64(&r.b.runBytes, st.Size())
+			r.b.runBytes.Add(st.Size())
 		}
 		done <- err
 	}()

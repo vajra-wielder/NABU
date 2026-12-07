@@ -482,7 +482,7 @@ type ftsBuilder struct {
 
 	// articles: the hash of every article's title (wordHash): links to
 	// anything else (an article not written, a redirect) are not kept.
-	runBytes       int64 // written to runs (atomic)
+	runBytes       atomic.Int64 // written to runs (atomic.Int64: aligned on 32-bit processors too)
 	articles       []titleDoc
 	articlesSorted bool
 
@@ -632,7 +632,7 @@ func (b *ftsBuilder) write(path string, docsTmp *os.File, meta *Meta, start time
 
 	metaOff := iw.pos
 	b.phases["writing"] = time.Since(restStart).Seconds()
-	meta.Phases, meta.Runs, meta.RunBytes = b.phases, len(b.runs), atomic.LoadInt64(&b.runBytes)
+	meta.Phases, meta.Runs, meta.RunBytes = b.phases, len(b.runs), b.runBytes.Load()
 	meta.Seconds = time.Since(start).Seconds()
 	mj, _ := json.Marshal(meta)
 	iw.write(mj)
