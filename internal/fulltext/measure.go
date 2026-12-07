@@ -115,12 +115,21 @@ func Estimate(rd *dump.Reader, d time.Duration, titles ...*Titles) (time.Duratio
 	if !ok {
 		return 0, false
 	}
-	// A few seconds timed are faster than half an hour sustained (a
-	// laptop warms up), and merging the lists and writing the index come
-	// after: English's reading and filing timed at 16 minutes, the build
-	// took 29 (24 of them reading and filing, 4 merging). 1.7 times the
-	// time measured errs a little on the long side.
-	return took + time.Duration(float64(reading)*1.7), true
+	return took + time.Duration(float64(reading)*estimateFactor(reading)), true
+}
+
+// estimateFactor turns the time measured on a few seconds of reading and
+// filing into a build's: merging the lists and writing the index come
+// after, and half an hour of work runs slower than a few seconds (a
+// laptop warms up). English: 16 minutes measured, 29 built (24 reading
+// and filing, 4 merging), so 1.7 times; Simple English: 25 seconds
+// measured, 29 built, so 1.2. In between, it grows with the time measured.
+func estimateFactor(measured time.Duration) float64 {
+	share := measured.Minutes() / 10
+	if share > 1 {
+		share = 1
+	}
+	return 1.2 + 0.5*share
 }
 
 // buildSample is a build's work on one bundle, for timing it: the

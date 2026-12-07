@@ -615,3 +615,14 @@ func phraseKey(a, b string) string { return gramKey([]string{a, b}) }
 func phraseHash(a, b string) uint64 { return gramHash([]string{a, b}) }
 
 func (s phraseSet) has(a, b string) bool { return s.hasHash(phraseHash(a, b)) }
+
+func TestEstimateFactor(t *testing.T) {
+	for _, c := range []struct {
+		measured time.Duration
+		want     float64
+	}{{25 * time.Second, 1.22}, {5 * time.Minute, 1.45}, {16 * time.Minute, 1.7}, {2 * time.Hour, 1.7}} {
+		if got := estimateFactor(c.measured); got < c.want-0.01 || got > c.want+0.01 {
+			t.Errorf("%v: %.2f, want %.2f", c.measured, got, c.want)
+		}
+	}
+}
