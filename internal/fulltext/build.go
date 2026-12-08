@@ -676,28 +676,9 @@ func (b *ftsBuilder) mergeRuns(iw *indexWriter, meta *Meta) ([]dictEntry, error)
 	isArticle := func(title string) bool { _, ok := b.docOfTitle(title); return ok }
 	for h.Len() > 0 {
 		term := h[0].term
-		docs = docs[:0]
-		for h.Len() > 0 && h[0].term == term {
-			c := h[0]
-			for i := uint64(0); i < c.n; i++ {
-				d, err := binary.ReadUvarint(c.r)
-				if err != nil {
-					return nil, err
-				}
-				tf, err := c.r.ReadByte()
-				if err != nil {
-					return nil, err
-				}
-				docs = append(docs, posting{uint32(d), tf})
-			}
-			if err := c.advance(); err != nil {
-				return nil, err
-			}
-			if c.ok {
-				heap.Fix(&h, 0)
-			} else {
-				heap.Pop(&h)
-			}
+		var err error
+		if docs, err = h.take(term, docs[:0]); err != nil {
+			return nil, err
 		}
 		docs = inOrder(docs)
 		df := uint32(len(docs))

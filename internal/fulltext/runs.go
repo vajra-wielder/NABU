@@ -2,6 +2,7 @@ package fulltext
 
 import (
 	"bufio"
+	"container/heap"
 	"encoding/binary"
 	"fmt"
 	"io"
@@ -162,4 +163,32 @@ func (h *cursorHeap) Pop() interface{} {
 	x := old[len(old)-1]
 	*h = old[:len(old)-1]
 	return x
+}
+
+// take appends to docs the articles of term in every run, and moves the
+// runs past it.
+func (h *cursorHeap) take(term string, docs []posting) ([]posting, error) {
+	for h.Len() > 0 && (*h)[0].term == term {
+		c := (*h)[0]
+		for i := uint64(0); i < c.n; i++ {
+			d, err := binary.ReadUvarint(c.r)
+			if err != nil {
+				return nil, err
+			}
+			tf, err := c.r.ReadByte()
+			if err != nil {
+				return nil, err
+			}
+			docs = append(docs, posting{uint32(d), tf})
+		}
+		if err := c.advance(); err != nil {
+			return nil, err
+		}
+		if c.ok {
+			heap.Fix(h, 0)
+		} else {
+			heap.Pop(h)
+		}
+	}
+	return docs, nil
 }
