@@ -106,8 +106,12 @@ type Meta struct {
 func (m Meta) Older() bool { return m.Version < FormatVersion || m.Rules < WordRules }
 
 // isMarked reports a term that is not a word: a title of several words,
-// a link or a category.
+// another name, a link or a category.
 func isMarked(t string) bool { return t != "" && t[0] >= altMark[0] }
+
+// isArticleList reports a marked term that lists articles rather than
+// standing for words in them: another name, a link or a category.
+func isArticleList(t string) bool { return isMarked(t) && t[0] < phraseMark[0] }
 
 // Progress reports streams processed out of the total.
 type Progress func(done, total int64)
@@ -731,7 +735,7 @@ func (b *ftsBuilder) mergeRuns(iw *indexWriter, meta *Meta) ([]dictEntry, error)
 			list = appendList(list[:0], docs)
 			iw.write(list)
 		}
-		if !strings.HasPrefix(term, linkMark) && !strings.HasPrefix(term, catMark) && !strings.HasPrefix(term, altMark) {
+		if !isArticleList(term) {
 			meta.Postings += int64(len(docs))
 		}
 		dict = append(dict, dictEntry{term, uint32(len(docs)), uint64(off), uint64(iw.pos - off)})
