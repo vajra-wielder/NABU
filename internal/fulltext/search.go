@@ -275,8 +275,19 @@ func (ix *Index) search(q string, offset, limit int, first []Doc) (*Result, erro
 			}
 		}
 	}
-	// Re-rank the best with their titles: a title containing the words,
-	// or equal to the search, comes first.
+	hits, err := ix.rank(q, cands, used, lead, offset, limit)
+	if err != nil {
+		return nil, err
+	}
+	res.Hits = hits
+	return res, nil
+}
+
+// rank re-ranks the best candidates with their titles (a title
+// containing the words, or equal to the search, comes first) and returns
+// the hits from offset, limit of them. lead: the articles asked to come
+// first.
+func (ix *Index) rank(q string, cands []cand, used []*qword, lead map[uint32]bool, offset, limit int) ([]Hit, error) {
 	top := offset + limit + rerank
 	if top > len(cands) {
 		top = len(cands)
@@ -339,8 +350,7 @@ func (ix *Index) search(q string, offset, limit int, first []Doc) (*Result, erro
 	if end > len(hits) {
 		end = len(hits)
 	}
-	res.Hits = hits[offset:end]
-	return res, nil
+	return hits[offset:end], nil
 }
 
 type cand struct {
