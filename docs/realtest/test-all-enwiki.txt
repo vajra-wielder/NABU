@@ -1,6 +1,6 @@
-NABU tests on real data, enwiki, 2026-12-07 10:47Z, MINGW64_NT-10.0-26300
-source code at f6c45bf sysutil: /proc/meminfo read only where it is used, not built into Windows
-1. unit tests                                PASS           0m33s
-2. new readers against the old, on real articles PASS           0m19s
-3. realtest (NABU itself)                    PASS           7m43s
-4. studies of the search index               PASS           6m46s
+NABU tests on real data, enwiki, 2026-12-08 12:23Z, MINGW64_NT-10.0-26300
+source code at 58ee468 Infoboxes: a label emptied just before the loop moves on, never read, out
+1. unit tests                                PASS           0m30s
+2. new readers against the old, on real articles PASS           0m24s
+3. realtest (NABU itself)                    PASS           11m58s
+4. studies of the search index               PASS           8m13s
