@@ -424,23 +424,16 @@ func init() {
 		}
 		return s
 	}, "height")
-	country := func(r *renderer, c *call, code string) string {
-		name, ok := countryCodes[strings.ToLower(strings.TrimSpace(code))]
-		if !ok {
-			return code
-		}
-		return "[[" + name + "]]"
-	}
 	for code := range countryCodes {
 		code := code
 		reg(func(r *renderer, c *call) string {
 			if len(c.pos)+len(c.named) > 0 {
 				return r.fallback(c) // a template of that name doing something else
 			}
-			return country(r, c, code)
+			return countryLink(code)
 		}, code)
 	}
-	reg(func(r *renderer, c *call) string { return country(r, c, c.arg(0)) },
+	reg(func(r *renderer, c *call) string { return countryLink(c.arg(0)) },
 		"flagioc", "flagioc2", "flagioc2team", "flagiocathlete", "flagioc2athlete", "country alias", "flagcountry iso")
 	reg(func(r *renderer, c *call) string {
 		// {{death year and age|2020|1950}}: 2020 (aged 69–70)
@@ -489,4 +482,14 @@ func init() {
 		return strings.Join(ps, " · ")
 	}, "airport codes")
 	reg(drop, "0", "00", "000", "updated", "collegeprimarystyle", "collegesecondarystyle", "collegeprimarycolor")
+}
+
+// countryLink links the country a three-letter code names, or gives the
+// code as it is when it names none.
+func countryLink(code string) string {
+	name, ok := countryCodes[strings.ToLower(strings.TrimSpace(code))]
+	if !ok {
+		return code
+	}
+	return "[[" + name + "]]"
 }
