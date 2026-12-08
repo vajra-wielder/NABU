@@ -504,6 +504,10 @@ type titleDoc struct {
 
 func (b *ftsBuilder) addStream(docs []docOut) error {
 	var tmp [binary.MaxVarintLen64]byte
+	put := func(p []byte) {
+		b.docs.Write(p)
+		b.docPos += uint64(len(p))
+	}
 	out := make([][]docTerms, len(b.cols))
 	for _, d := range docs {
 		doc := b.ndocs
@@ -512,18 +516,13 @@ func (b *ftsBuilder) addStream(docs []docOut) error {
 			b.docOffs = append(b.docOffs, b.docPos)
 			b.lastStream, b.lastID = 0, 0
 		}
-		n := binary.PutUvarint(tmp[:], uint64(d.stream-b.lastStream))
-		b.docs.Write(tmp[:n])
-		b.docPos += uint64(n)
-		n = binary.PutVarint(tmp[:], int64(d.pageID-b.lastID))
+		put(tmp[:binary.PutUvarint(tmp[:], uint64(d.stream-b.lastStream))])
+		put(tmp[:binary.PutVarint(tmp[:], int64(d.pageID-b.lastID))])
 		b.lastStream, b.lastID = d.stream, d.pageID
-		b.docs.Write(tmp[:n])
-		b.docPos += uint64(n)
 		b.articles = append(b.articles, titleDoc{wordHash(d.title), doc})
-		n = binary.PutUvarint(tmp[:], uint64(len(d.title)))
-		b.docs.Write(tmp[:n])
+		put(tmp[:binary.PutUvarint(tmp[:], uint64(len(d.title)))])
 		b.docs.WriteString(d.title)
-		b.docPos += uint64(n + len(d.title))
+		b.docPos += uint64(len(d.title))
 		if d.oneWord != "" {
 			b.oneWord[d.oneWord] = true
 		}
