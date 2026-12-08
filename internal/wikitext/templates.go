@@ -485,7 +485,7 @@ func (r *renderer) infobox(c *call) string {
 				nameKey := k[:i] + "_name" + k[i+len("_title"):]
 				if nv, ok := c.named[nameKey]; ok {
 					used[nameKey] = true
-					label, v = "", strings.TrimSpace(nv)
+					v = strings.TrimSpace(nv)
 					if lh := r.fragment(c.named[k]); strings.TrimSpace(stripTags(lh)) != "" {
 						r.infoRow(&b, lh, v)
 						rows++
