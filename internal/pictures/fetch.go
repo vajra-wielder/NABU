@@ -71,6 +71,8 @@ type Fetcher struct {
 	apiMu   sync.Mutex // one API request at a time
 	batchMu sync.Mutex
 	batches map[string]*batch
+
+	counts fetchCounters // where the time goes (stats.go)
 }
 
 // NewFetcher returns a Fetcher.
@@ -92,6 +94,8 @@ func (f *Fetcher) waitPause(ctx context.Context) error {
 	if d <= 0 {
 		return nil
 	}
+	start := time.Now()
+	defer func() { f.counts.pausedMS.Add(ms(time.Since(start))) }()
 	t := time.NewTimer(d)
 	defer t.Stop()
 	select {
@@ -105,6 +109,7 @@ func (f *Fetcher) waitPause(ctx context.Context) error {
 // slowDown records a 429 or 503: everything waits, at least 5 s, twice
 // as long each time it happens again before a request succeeds.
 func (f *Fetcher) slowDown(resp *http.Response) {
+	f.counts.slowDowns.Add(1)
 	d := 0 * time.Second
 	if s := resp.Header.Get("Retry-After"); s != "" {
 		if n, err := strconv.Atoi(strings.TrimSpace(s)); err == nil {
@@ -177,6 +182,7 @@ func (f *Fetcher) resolve(ctx context.Context, host string, names []string, out 
 		if err := f.waitPause(ctx); err != nil {
 			return err
 		}
+		lookupStart := time.Now()
 		f.mu.Lock()
 		wait := time.Until(f.apiNext)
 		f.apiNext = time.Now().Add(apiGap)
@@ -211,6 +217,8 @@ func (f *Fetcher) resolve(ctx context.Context, host string, names []string, out 
 		var r apiResponse
 		err = json.NewDecoder(io.LimitReader(resp.Body, 8<<20)).Decode(&r)
 		resp.Body.Close()
+		f.counts.lookups.Add(1)
+		f.counts.lookupMS.Add(ms(time.Since(lookupStart)))
 		if err != nil {
 			return err
 		}
@@ -309,6 +317,15 @@ func (f *Fetcher) Download(ctx context.Context, u string) ([]byte, error) {
 	if err := f.waitPause(ctx); err != nil {
 		return nil, err
 	}
+	start := time.Now()
+	took := time.Duration(-1) // until the picture is in, not the speed limit's wait
+	defer func() {
+		if took < 0 {
+			took = time.Since(start)
+		}
+		f.counts.downloads.Add(1)
+		f.counts.downloadMS.Add(ms(took))
+	}()
 	resp, err := f.get(ctx, u)
 	if err != nil {
 		return nil, err
@@ -327,7 +344,9 @@ func (f *Fetcher) Download(ctx context.Context, u string) ([]byte, error) {
 	if err != nil {
 		return nil, err
 	}
+	took = time.Since(start)
 	f.succeeded()
+	f.counts.bytes.Add(int64(len(data)))
 	if len(data) > maxSize {
 		return nil, ErrSkipped
 	}
@@ -342,6 +361,7 @@ func (f *Fetcher) Download(ctx context.Context, u string) ([]byte, error) {
 	wait := time.Until(f.rateNext)
 	f.mu.Unlock()
 	if wait > 0 {
+		f.counts.rateMS.Add(ms(wait))
 		select {
 		case <-ctx.Done():
 		case <-time.After(wait):

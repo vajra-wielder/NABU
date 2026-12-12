@@ -86,6 +86,20 @@ func TestResolveAndDownload(t *testing.T) {
 		t.Fatalf("404: %v", err)
 	}
 
+	// The time is accounted for: the slow-down, the lookup, the downloads.
+	st := f.Stats()
+	if st.SlowDowns != 1 || st.Lookups < 1 || st.Downloads != 2 || st.Bytes != int64(len(b)) {
+		t.Errorf("stats %+v", st)
+	}
+	f.WaitedOffline(1500 * time.Millisecond)
+	if f.Stats().OfflineMS != 1500 {
+		t.Error("offline wait not counted")
+	}
+	j := FetchStats{Downloads: 5}.add(f.Stats(), 1).add(st, -1)
+	if j.Downloads != 5 || j.OfflineMS != 1500 {
+		t.Errorf("job totals %+v", j)
+	}
+
 	// Pictures asked for together share one API request.
 	n := atomic.LoadInt32(apiCalls)
 	done := make(chan Info, 3)

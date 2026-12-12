@@ -193,6 +193,20 @@ serve)
 		rate=$(awk -v f="${fetched:-0}" -v s="${secs:-0}" 'BEGIN{ if (s > 0) printf "%d", f*3600/s; else print "-" }')
 		hours=$(awk -v s="${secs:-0}" 'BEGIN{ printf "%.1f", s/3600 }')
 		say "[pictures job] $mode pictures: ${fetched:-0} downloaded, ${missing:-0} not on Wikimedia, in ${hours} h of running (${rate} an hour); pass $(( ${pass:-0} + 1 )) of 3 (long articles first), bundle ${stream:-0} of ${streams:-?}; Essentials first: $( [ "$(boolv first_done)" = true ] && echo done || echo not yet ); finished: $(boolv done)"
+		# Where the time went (recorded since the version that keeps "time").
+		if grep -q '"download_ms"' "$job"; then
+			say "[pictures time] $(awk -v s="${secs:-0}" -v dl="$(num downloads)" -v by="$(num bytes)" \
+				-v dms="$(num download_ms)" -v rms="$(num rate_ms)" -v lk="$(num lookups)" -v lms="$(num lookup_ms)" \
+				-v sd="$(num slow_downs)" -v pms="$(num paused_ms)" -v oms="$(num offline_ms)" '
+				function h(m) { return sprintf("%.1f h", m/3600000) }
+				BEGIN {
+					printf "of %.1f h: downloading %s (2 at a time, added up; %.2f s a picture, %.0f KB each), ", s/3600, h(dms), (dl > 0 ? dms/dl/1000 : 0), (dl > 0 ? by/dl/1024 : 0)
+					printf "speed limit %s, lookups %s (%d requests), ", h(rms), h(lms), lk
+					printf "slowed down by Wikimedia %s (%d times), waiting for the connection %s", h(pms), sd, h(oms)
+				}')"
+		else
+			say "[pictures time] not recorded yet (the download has not run since this was added)"
+		fi
 	else
 		say "[pictures job] none started (the home page's Keep main pictures, or: nabu pictures $WIKI)"
 	fi

@@ -45,6 +45,9 @@ type Job struct {
 	// FirstDone: that is done for this dump.
 	First     []string `json:"-"`
 	FirstDone bool     `json:"first_done,omitempty"`
+
+	// Time: where the running time went, over every run (stats.go).
+	Time FetchStats `json:"time"`
 }
 
 // Tiers: a job goes through the dump three times, longest articles first
@@ -166,8 +169,11 @@ func Run(ctx context.Context, j *Job, rd *dump.Reader, st Stores, f *Fetcher, ho
 	}
 	runStart, runSecs := time.Now(), j.Seconds
 	elapsed := func() float64 { return runSecs + time.Since(runStart).Seconds() }
+	// The fetcher's totals since this run began, added to the job's.
+	statsAtStart, jobTime := f.Stats(), j.Time
 	save := func() {
 		j.Seconds = elapsed()
+		j.Time = jobTime.add(f.Stats().add(statsAtStart, -1), 1)
 		j.Save(st.Wiki.Dir)
 		st.Sync()
 	}
@@ -363,7 +369,10 @@ func fetchAll(ctx context.Context, list []string, st Stores, f *Fetcher, host st
 				return ctx.Err()
 			}
 			waiting("no connection to Wikimedia; trying again")
-			if !sleep(ctx, wait) {
+			start := time.Now()
+			slept := sleep(ctx, wait)
+			f.WaitedOffline(time.Since(start))
+			if !slept {
 				return ctx.Err()
 			}
 		}
@@ -442,7 +451,10 @@ func downloadAll(ctx context.Context, todo []Info, st Stores, f *Fetcher, busy B
 							break
 						}
 						waiting("no connection to Wikimedia; trying again")
-						if !sleep(ctx, wait) {
+						start := time.Now()
+						slept := sleep(ctx, wait)
+						f.WaitedOffline(time.Since(start))
+						if !slept {
 							return
 						}
 						continue
