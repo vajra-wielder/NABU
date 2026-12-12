@@ -149,7 +149,7 @@ func TestCopyPicturesAgain(t *testing.T) {
 	f, _ := os.OpenFile(pack, os.O_APPEND|os.O_WRONLY, 0o644)
 	f.WriteString("picture two;")
 	f.Close()
-	write(t, filepath.Join(d.Pictures, "enwiki", "index.bin"), "index 2")
+	write(t, filepath.Join(d.Pictures, "enwiki", "index.bin"), "index 2, longer") // it grows with the pictures
 	p := run()
 	if p.State != "done" || p.Skipped < int64(len(first)) {
 		t.Fatalf("second copy copied the old part again: %+v", p)
@@ -158,7 +158,7 @@ func TestCopyPicturesAgain(t *testing.T) {
 	if string(got) != first+"picture two;" {
 		t.Fatalf("pack in the copy: %d bytes, want %d", len(got), len(first)+12)
 	}
-	if b, _ := os.ReadFile(filepath.Join(dest, "pictures", "enwiki", "index.bin")); string(b) != "index 2" {
+	if b, _ := os.ReadFile(filepath.Join(dest, "pictures", "enwiki", "index.bin")); string(b) != "index 2, longer" {
 		t.Fatal("index not copied again")
 	}
 	// A pack that is not the same one (the copy's start differs) is copied whole.
