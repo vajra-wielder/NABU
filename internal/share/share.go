@@ -32,6 +32,7 @@ type Options struct {
 	Collections bool     `json:"collections"`
 	Personal    bool     `json:"personal"` // saved articles, history, settings
 	Source      bool     `json:"source"`
+	NoArticles  bool     `json:"-"` // leave the dumps out (to copy only pictures, say)
 }
 
 // File is one file to copy: from Src, to Rel in the copy (a standard
@@ -149,7 +150,9 @@ func Select(files map[string][]File, o Options) []File {
 		out = append(out, files["system:"+s]...)
 	}
 	for _, w := range o.Wikis {
-		out = append(out, files["wiki:"+w]...)
+		if !o.NoArticles {
+			out = append(out, files["wiki:"+w]...)
+		}
 		if o.Indexes {
 			out = append(out, files["index:"+w]...)
 		}
@@ -281,6 +284,10 @@ func checkDest(root, dest string) error {
 
 func (c *Copier) run(ctx context.Context, root, dest string, files []File) {
 	defer sysutil.KeepAwake()()
+	// Picture packs before their index: a copy stopped halfway never has
+	// an index naming pictures its packs do not hold yet.
+	files = append([]File(nil), files...)
+	sort.SliceStable(files, func(i, j int) bool { return isPack(files[i].Rel) && !isPack(files[j].Rel) })
 	err := func() error {
 		for _, f := range files {
 			if ctx.Err() != nil {
@@ -289,7 +296,7 @@ func (c *Copier) run(ctx context.Context, root, dest string, files []File) {
 			c.mu.Lock()
 			c.p.File = f.Rel
 			c.mu.Unlock()
-			if err := c.copyFile(ctx, f.Src, filepath.Join(dest, filepath.FromSlash(f.Rel)), f.Size); err != nil {
+			if err := c.copyFile(ctx, f.Src, filepath.Join(dest, filepath.FromSlash(f.Rel)), f.Size, isPack(f.Rel)); err != nil {
 				return fmt.Errorf("%s: %w", f.Rel, err)
 			}
 		}
@@ -318,9 +325,19 @@ func (c *Copier) run(ctx context.Context, root, dest string, files []File) {
 	}
 }
 
-func (c *Copier) copyFile(ctx context.Context, from, to string, size int64) error {
+// isPack: a picture pack, which only ever grows at its end.
+func isPack(rel string) bool {
+	return strings.HasPrefix(rel, drive.Pictures+"/") && strings.HasSuffix(rel, ".pack")
+}
+
+func (c *Copier) copyFile(ctx context.Context, from, to string, size int64, pack bool) error {
+	if st, err := os.Stat(to); err == nil && pack && st.Size() < size {
+		if done, err := c.appendTail(ctx, from, to, st.Size(), size); done || err != nil {
+			return err
+		}
+	}
 	if st, err := os.Stat(to); err == nil && st.Size() == size {
-		if sst, err := os.Stat(from); err == nil && !sst.ModTime().After(st.ModTime()) {
+		if sst, err := os.Stat(from); err == nil && (pack || !sst.ModTime().After(st.ModTime())) {
 			c.mu.Lock()
 			c.p.Done += size
 			c.p.Skipped += size
@@ -377,6 +394,63 @@ func (c *Copier) copyFile(ctx context.Context, from, to string, size int64) erro
 	}
 	os.Remove(to)
 	return os.Rename(tmp, to)
+}
+
+// appendTail copies only what was added to a picture pack since it was
+// last copied: when the copy is the start of the original (its last
+// megabyte matches), the rest is appended to it. A tail cut short by a
+// stop is simply carried on next time.
+func (c *Copier) appendTail(ctx context.Context, from, to string, have, size int64) (bool, error) {
+	if have == 0 {
+		return false, nil
+	}
+	in, err := os.Open(from)
+	if err != nil {
+		return false, err
+	}
+	defer in.Close()
+	out, err := os.OpenFile(to, os.O_RDWR, 0o644)
+	if err != nil {
+		return false, nil
+	}
+	defer out.Close()
+	k := int64(1 << 20)
+	if k > have {
+		k = have
+	}
+	a, b := make([]byte, k), make([]byte, k)
+	if _, err := in.ReadAt(a, have-k); err != nil {
+		return false, nil
+	}
+	if _, err := out.ReadAt(b, have-k); err != nil || string(a) != string(b) {
+		return false, nil // not the same pack: copied whole
+	}
+	c.mu.Lock()
+	c.p.Done += have
+	c.p.Skipped += have
+	c.mu.Unlock()
+	buf := make([]byte, 1<<20)
+	for off := have; off < size; {
+		if ctx.Err() != nil {
+			out.Sync()
+			return true, ctx.Err()
+		}
+		n := int64(len(buf))
+		if n > size-off {
+			n = size - off
+		}
+		if _, err := in.ReadAt(buf[:n], off); err != nil {
+			return true, err
+		}
+		if _, err := out.WriteAt(buf[:n], off); err != nil {
+			return true, err
+		}
+		off += n
+		c.mu.Lock()
+		c.p.Done += n
+		c.mu.Unlock()
+	}
+	return true, out.Sync()
 }
 
 func explain(err error) string {

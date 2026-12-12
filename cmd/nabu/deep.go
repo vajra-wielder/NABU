@@ -353,7 +353,7 @@ func cmdCopy(args []string) error {
 		return err
 	}
 	if o.to == "" {
-		return errors.New("usage: nabu copy --to <folder> [--wikis en,fr] [--systems windows,mac,linux] [--without pictures,search] [--with personal]")
+		return errors.New("usage: nabu copy --to <folder> [--wikis en,fr] [--systems windows,mac,linux] [--without pictures,search,indexes,articles] [--with personal]")
 	}
 	d := findDrive(o)
 	list := func(s string) map[string]bool {
@@ -367,7 +367,7 @@ func cmdCopy(args []string) error {
 	}
 	without, with := list(o.without), list(o.with)
 	opt := share.Options{Indexes: !without["indexes"], Search: !without["search"], Pictures: !without["pictures"],
-		Collections: !without["collections"], Personal: with["personal"], Source: with["source"]}
+		Collections: !without["collections"], Personal: with["personal"], Source: with["source"], NoArticles: without["articles"]}
 	for s := range list(o.systems) {
 		opt.Systems = append(opt.Systems, s)
 	}
@@ -399,7 +399,14 @@ func cmdCopy(args []string) error {
 		fmt.Printf("\r  %5.1f%%  %s of %s   ", 100*float64(st.Done)/float64(max64(st.Total, 1)), update.HumanBytes(st.Done), update.HumanBytes(st.Total))
 		switch st.State {
 		case "done":
-			fmt.Println("\nDone. The copy starts like this one.")
+			took := time.Since(st.Started)
+			copied := st.Done - st.Skipped
+			fmt.Printf("\nDone in %s: %s copied (%s/s), %s already there.", timer.Elapsed(took), update.HumanBytes(copied),
+				update.HumanBytes(int64(float64(copied)/max64f(took.Seconds(), 0.001))), update.HumanBytes(st.Skipped))
+			if !opt.NoArticles {
+				fmt.Print(" The copy starts like this one.")
+			}
+			fmt.Println()
 			return nil
 		case "failed":
 			fmt.Println()
@@ -409,6 +416,13 @@ func cmdCopy(args []string) error {
 			return nil
 		}
 	}
+}
+
+func max64f(a, b float64) float64 {
+	if a > b {
+		return a
+	}
+	return b
 }
 
 func max64(a, b int64) int64 {

@@ -219,6 +219,8 @@ turns this off.
 languages, the kinds of computer and the extras; the page shows the size as you go.
 Your `personal/` folder stays behind unless you tick it. Copying onto a stick that
 already has NABU copies only what changed, so the same button updates a friend's drive.
+Pictures downloaded since the last copy are added to the end of the copied picture
+files rather than copied whole again.
 
 ```bash
 nabu copy --to /media/STICK/NABU --wikis en,fr --systems windows --without search

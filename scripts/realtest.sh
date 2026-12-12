@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Unattended test of NABU against a real, full-size dump.
 #
-#   scripts/realtest.sh [folder] [step...]   steps: prepare check serve (default: all)
+#   scripts/realtest.sh [folder] [step...]   steps: prepare check serve copy (default: all)
 #   scripts\realtest.bat [folder] [step...]  the same, from a Windows terminal
 #
 # folder is the NABU folder with the dumps (or set NABU_DRIVE). Without one,
@@ -16,6 +16,9 @@
 #   CRAWL       random articles to open     (default: 3000)
 #   PICS        random articles whose pictures are checked (default: 300)
 #   PORT        port for the test server    (default: 8765)
+#   COPY_TO     where the copy step copies the pictures (default: a folder
+#               beside the NABU folder, named like it with "-copy"; kept
+#               for the next test, so that one copies only what changed)
 #
 # Shows each step live, and writes a short report (meant to be read whole)
 # with the full logs next to it into the source code, ready to commit:
@@ -47,7 +50,7 @@ PORT=${PORT:-8765}
 OUT=$ROOT/docs/realtest/realtest-$WIKI
 mkdir -p "$OUT" "$DRIVE/realtest"
 REPORT=$OUT/report.txt
-STEPS=${*:-prepare check serve}
+STEPS=${*:-prepare check serve copy}
 
 case "$(uname -s)" in MINGW*|MSYS*|CYGWIN*) WIN=1 ;; *) WIN= ;; esac
 if [ -z "${NABU_BIN:-}" ] && [ -n "$WIN" ] && [ -x "$DRIVE/programs/windows/nabu-windows-amd64.exe" ]; then
@@ -243,6 +246,21 @@ serve)
 		say "[pictures job] none started (the home page's Keep main pictures, or: nabu pictures $WIKI)"
 	fi
 	kill $SRV 2>/dev/null
+	;;
+copy)
+	# Make a copy, of the pictures (the dump is copied the same way, and is
+	# big). The copy stays: the first copy here takes what was downloaded
+	# since the last test; the second, straight after, finds nothing new.
+	COPY_TO=${COPY_TO:-$(dirname "$DRIVE")/$(basename "$DRIVE")-copy}
+	if [ ! -d "$DRIVE/pictures/$WIKI" ] && [ ! -d "$DRIVE/pictures/commons" ]; then
+		say "[copy] skipped: no pictures kept"
+	else
+		for name in copy copy-again; do
+			run_step "$name" "$NABU_BIN" copy --drive "$DRIVE" --to "$COPY_TO" --wikis "$WIKI" --without articles,search,indexes,collections
+			say "    $(tr '\r' '\n' < "$OUT/$name.log" | grep -E '^(Done|Stopped|Copying)' | tail -1)"
+		done
+		say "    the copy is kept in $COPY_TO for the next test"
+	fi
 	;;
 *) echo "unknown step $step"; exit 2 ;;
 esac; done

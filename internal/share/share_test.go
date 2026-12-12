@@ -4,6 +4,7 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"sort"
 	"strings"
 	"testing"
 	"time"
@@ -103,5 +104,75 @@ func TestCopy(t *testing.T) {
 	}
 	if b, _ := os.ReadFile(filepath.Join(dest, "collections", "Gods", "index.html")); !strings.Contains(string(b), "updated") {
 		t.Error("changed file not copied")
+	}
+}
+
+// A picture pack that grew since the last copy: only its new end is
+// copied, and the packs go before the index that names their pictures.
+func TestCopyPicturesAgain(t *testing.T) {
+	root := t.TempDir()
+	d := drive.At(root)
+	write(t, filepath.Join(d.Wikipedia, "enwiki-20261101-pages-articles-multistream.xml.bz2"), "en data")
+	write(t, filepath.Join(d.Wikipedia, "enwiki-20261101-pages-articles-multistream-index.txt.bz2"), "en index")
+	pack := filepath.Join(d.Pictures, "enwiki", "pictures-000.pack")
+	first := strings.Repeat("picture one;", 200000) // over a megabyte
+	write(t, pack, first)
+	write(t, filepath.Join(d.Pictures, "enwiki", "index.bin"), "index 1")
+	_, files := Inventory(d)
+	sel := Select(files, Options{Wikis: []string{"enwiki"}, Pictures: true, NoArticles: true})
+	for _, f := range sel {
+		if strings.HasPrefix(f.Rel, "wikipedia/enwiki") {
+			t.Fatalf("articles copied without being asked for: %s", f.Rel)
+		}
+	}
+	dest := filepath.Join(t.TempDir(), "NABU")
+	var c Copier
+	run := func() Progress {
+		t.Helper()
+		_, files := Inventory(d)
+		if err := c.Start(d, dest, Select(files, Options{Wikis: []string{"enwiki"}, Pictures: true, NoArticles: true})); err != nil {
+			t.Fatal(err)
+		}
+		for i := 0; i < 500; i++ {
+			if p := c.Status(); p.State != "copying" {
+				return p
+			}
+			time.Sleep(10 * time.Millisecond)
+		}
+		t.Fatal("copy never finished")
+		return Progress{}
+	}
+	if p := run(); p.State != "done" {
+		t.Fatalf("first copy: %+v", p)
+	}
+	// More pictures kept since.
+	f, _ := os.OpenFile(pack, os.O_APPEND|os.O_WRONLY, 0o644)
+	f.WriteString("picture two;")
+	f.Close()
+	write(t, filepath.Join(d.Pictures, "enwiki", "index.bin"), "index 2")
+	p := run()
+	if p.State != "done" || p.Skipped < int64(len(first)) {
+		t.Fatalf("second copy copied the old part again: %+v", p)
+	}
+	got, _ := os.ReadFile(filepath.Join(dest, "pictures", "enwiki", "pictures-000.pack"))
+	if string(got) != first+"picture two;" {
+		t.Fatalf("pack in the copy: %d bytes, want %d", len(got), len(first)+12)
+	}
+	if b, _ := os.ReadFile(filepath.Join(dest, "pictures", "enwiki", "index.bin")); string(b) != "index 2" {
+		t.Fatal("index not copied again")
+	}
+	// A pack that is not the same one (the copy's start differs) is copied whole.
+	write(t, filepath.Join(dest, "pictures", "enwiki", "pictures-000.pack"), "something else")
+	run()
+	if got, _ := os.ReadFile(filepath.Join(dest, "pictures", "enwiki", "pictures-000.pack")); string(got) != first+"picture two;" {
+		t.Fatal("a different pack was appended to")
+	}
+}
+
+func TestPacksFirst(t *testing.T) {
+	fs := []File{{Rel: "pictures/enwiki/index.bin"}, {Rel: "READ ME FIRST.txt"}, {Rel: "pictures/enwiki/pictures-000.pack"}}
+	sort.SliceStable(fs, func(i, j int) bool { return isPack(fs[i].Rel) && !isPack(fs[j].Rel) })
+	if fs[0].Rel != "pictures/enwiki/pictures-000.pack" || fs[1].Rel != "pictures/enwiki/index.bin" {
+		t.Fatalf("order: %+v", fs)
 	}
 }
