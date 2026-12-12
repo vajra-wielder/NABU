@@ -1,9 +1,12 @@
 package server
 
 import (
+	"bytes"
 	"context"
 	"crypto/tls"
 	"github.com/vajra-wielder/nabu/internal/essentials"
+	"image"
+	"image/png"
 	"net"
 	"net/http"
 	"net/http/httptest"
@@ -41,8 +44,8 @@ func fakeWikimedia(t *testing.T) (*http.Client, *int32) {
 			w.Write([]byte(`{"query":{"pages":[` + strings.Join(pages, ",") + `]}}`))
 		case strings.HasPrefix(r.URL.Path, "/thumb/"):
 			atomic.AddInt32(&downloads, 1)
-			// A tiny real PNG, so it is recognised as a picture.
-			w.Write([]byte("\x89PNG\r\n\x1a\n" + r.URL.Path))
+			// A tiny real PNG, a different one for each picture.
+			w.Write(tinyPNG(r.URL.Path))
 		default:
 			http.NotFound(w, r)
 		}
@@ -72,7 +75,7 @@ func TestPicturesOnlineOfflineAndKept(t *testing.T) {
 		t.Fatalf("article does not ask NABU for its pictures")
 	}
 	r, body := get(s, "/nabu/img/testwiki/Babylon_map.png?w=250")
-	if r.StatusCode != 200 || r.Header.Get("Content-Type") != "image/png" || !strings.Contains(body, "250px-Babylon_map.png") {
+	if r.StatusCode != 200 || r.Header.Get("Content-Type") != "image/png" || body != string(tinyPNG("/thumb/Babylon_map.png/250px-Babylon_map.png")) {
 		t.Fatalf("online picture: %d %q", r.StatusCode, r.Header.Get("Content-Type"))
 	}
 	if r, _ := get(s, "/nabu/img/testwiki/Nowhere.jpg"); r.StatusCode != 404 {
@@ -184,6 +187,97 @@ func TestWholeWikiPictures(t *testing.T) {
 	s.Lib.RemovePictures("fawiki")
 	if _, err := os.Stat(filepath.Join(svc.Dir, pictures.Commons)); !os.IsNotExist(err) {
 		t.Fatal("shared pictures left after the last language's were removed")
+	}
+}
+
+func tinyPNG(seed string) []byte {
+	img := image.NewGray(image.Rect(0, 0, 4, 4))
+	copy(img.Pix, seed)
+	var b bytes.Buffer
+	png.Encode(&b, img)
+	return b.Bytes()
+}
+
+// The check reads every picture kept; damaged ones are taken out and
+// downloaded again.
+func TestCheckPictures(t *testing.T) {
+	client, downloads := fakeWikimedia(t)
+	svc := pictures.NewService("", pictures.NewFetcher(client, "NABU/test (https://example.org)"))
+	s := newTestServerWith(t, library.Config{Pictures: svc, Online: func() bool { return true }})
+	waitDone := func() {
+		t.Helper()
+		deadline := time.Now().Add(20 * time.Second)
+		for time.Now().Before(deadline) {
+			if s.Lib.PictureStatus("testwiki").State == library.PicDone {
+				return
+			}
+			time.Sleep(20 * time.Millisecond)
+		}
+		t.Fatalf("download: %+v", s.Lib.PictureStatus("testwiki"))
+	}
+	check := func() checkView {
+		call(t, s, "check-start", `{}`)
+		deadline := time.Now().Add(60 * time.Second)
+		for s.check.view().Running && time.Now().Before(deadline) {
+			time.Sleep(10 * time.Millisecond)
+		}
+		return s.check.view()
+	}
+	if err := s.Lib.StartPictures("testwiki", pictures.All); err != nil {
+		t.Fatal(err)
+	}
+	waitDone()
+	v := check()
+	kept := 0
+	for _, pc := range v.Pictures {
+		kept += pc.Pictures
+		if pc.Damaged != 0 {
+			t.Fatalf("whole pictures seen as damaged: %+v", pc)
+		}
+	}
+	if kept < 2 || v.Err != "" {
+		t.Fatalf("pictures not checked: %+v", v)
+	}
+	if _, page := get(s, "/nabu/check"); !strings.Contains(page, "pictures") || !strings.Contains(page, "are whole") {
+		t.Fatal("page does not say the pictures are fine")
+	}
+
+	// Zero the end of the shared pack, as a rough unplugging can.
+	s.Lib.Pictures().Sync()
+	pack := filepath.Join(svc.Dir, pictures.Commons, "pictures-000.pack")
+	data, err := os.ReadFile(pack)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for i := len(data) - 10; i < len(data); i++ {
+		data[i] = 0
+	}
+	os.WriteFile(pack, data, 0o644)
+	v = check()
+	damaged := 0
+	for _, pc := range v.Pictures {
+		damaged += pc.Damaged
+	}
+	if damaged != 1 {
+		t.Fatalf("%d damaged found, want 1: %+v", damaged, v.Pictures)
+	}
+	if _, page := get(s, "/nabu/check"); !strings.Contains(page, "Download them again") {
+		t.Fatal("page does not offer to download them again")
+	}
+	n := atomic.LoadInt32(downloads)
+	call(t, s, "check-pictures", `{}`)
+	waitDone()
+	if got := atomic.LoadInt32(downloads) - n; got != 1 {
+		t.Fatalf("%d pictures downloaded again, want 1", got)
+	}
+	_, page := get(s, "/nabu/check")
+	if !strings.Contains(page, "Taken out of the drive") {
+		t.Fatal("page does not say what was done")
+	}
+	for _, pc := range check().Pictures {
+		if pc.Damaged != 0 {
+			t.Fatalf("still damaged after downloading again: %+v", pc)
+		}
 	}
 }
 

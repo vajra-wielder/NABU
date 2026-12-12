@@ -13,6 +13,7 @@ import (
 	"github.com/vajra-wielder/nabu/internal/dump"
 	"github.com/vajra-wielder/nabu/internal/library"
 	"github.com/vajra-wielder/nabu/internal/parity"
+	"github.com/vajra-wielder/nabu/internal/pictures"
 	"github.com/vajra-wielder/nabu/internal/sysutil"
 	"github.com/vajra-wielder/nabu/internal/timer"
 )
@@ -31,7 +32,20 @@ type driveCheck struct {
 	started  time.Time
 	finished time.Time
 	results  []*bookCheck
+	pics     []*picCheck
+	unit     string // of done and total: "" bundles, or "MB"
 	err      string
+}
+
+// picCheck is what the check found in one picture store.
+type picCheck struct {
+	Store    string // pictures/<Store>: a wiki, or "commons"
+	Name     string
+	Pictures int
+	MB       int64
+	Broken   []uint64 // damaged pictures, until taken out
+	Damaged  int
+	Note     string
 }
 
 type bookCheck struct {
@@ -69,6 +83,8 @@ type checkView struct {
 	Started        time.Time
 	Finished       time.Time
 	Results        []*bookCheck
+	Pictures       []*picCheck
+	Unit           string
 	Err            string
 	DamagedReaders int
 	Timer          string // for the Wikipedia being checked
@@ -79,7 +95,7 @@ func (c *driveCheck) view() checkView {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	v := checkView{Running: c.running, Book: c.book, Done: c.done, Total: c.total, Started: c.started,
-		Finished: c.finished, Results: c.results, Err: c.err}
+		Finished: c.finished, Results: c.results, Pictures: c.pics, Unit: c.unit, Err: c.err}
 	for _, r := range c.results {
 		v.DamagedReaders += len(r.Damaged)
 	}
@@ -100,7 +116,7 @@ func (s *Server) startCheck() error {
 	if c.running {
 		return nil
 	}
-	c.running, c.stop, c.results, c.err = true, make(chan struct{}), nil, ""
+	c.running, c.stop, c.results, c.pics, c.unit, c.err = true, make(chan struct{}), nil, nil, "", ""
 	c.started, c.finished = time.Now(), time.Time{}
 	stop := c.stop
 	go func() {
@@ -177,9 +193,12 @@ func (s *Server) startCheck() error {
 			c.results = append([]*bookCheck(nil), results...)
 			c.mu.Unlock()
 		}
+		if err == nil {
+			err = s.checkPictures(stop)
+		}
 		c.mu.Lock()
-		c.running, c.book, c.finished = false, "", time.Now()
-		if err != nil && !errors.Is(err, dump.ErrCheckStopped) {
+		c.running, c.book, c.unit, c.finished = false, "", "", time.Now()
+		if err != nil && !errors.Is(err, dump.ErrCheckStopped) && !errors.Is(err, pictures.ErrCheckStopped) {
 			c.err = err.Error()
 		}
 		c.mu.Unlock()
@@ -288,5 +307,113 @@ func (s *Server) protectBook(id string) error {
 		}
 		c.mu.Unlock()
 	}()
+	return nil
+}
+
+// checkPictures reads every picture kept on the drive. The packs carry no
+// checksums: each picture is checked to be a whole one (Whole).
+func (s *Server) checkPictures(stop <-chan struct{}) error {
+	ps := s.Lib.Pictures()
+	if ps == nil {
+		return nil
+	}
+	c := &s.check
+	es, _ := os.ReadDir(ps.Dir)
+	for _, e := range es {
+		if !e.IsDir() {
+			continue
+		}
+		st, err := ps.Store(e.Name(), false)
+		if err != nil || st == nil {
+			continue
+		}
+		pc := &picCheck{Store: e.Name(), Name: picStoreName(e.Name())}
+		c.mu.Lock()
+		c.book, c.unit, c.done, c.total, c.bookAt = pc.Name, "MB", 0, 0, time.Now()
+		c.mu.Unlock()
+		res, err := st.Check(pictures.CheckOptions{Stop: stop, Progress: func(d, t int64) {
+			c.mu.Lock()
+			c.done, c.total = d>>20, t>>20
+			c.mu.Unlock()
+		}})
+		if err != nil {
+			return err
+		}
+		pc.Pictures, pc.MB, pc.Broken, pc.Damaged = res.Pictures, res.Bytes>>20, res.Broken, len(res.Broken)
+		if pc.Pictures == 0 {
+			continue
+		}
+		c.mu.Lock()
+		c.pics = append(c.pics, pc)
+		c.mu.Unlock()
+	}
+	return nil
+}
+
+func picStoreName(store string) string {
+	if store == pictures.Commons {
+		return "Pictures shared by every language"
+	}
+	return "Pictures of " + wikiName(store)
+}
+
+// refetchPictures takes the damaged pictures the check found out of the
+// drive, and sends the picture downloads back over their articles to
+// fetch them again (skipping those still kept).
+func (s *Server) refetchPictures() error {
+	ps := s.Lib.Pictures()
+	if ps == nil {
+		return errors.New("pictures are not available")
+	}
+	c := &s.check
+	c.mu.Lock()
+	if c.running {
+		c.mu.Unlock()
+		return errors.New("the drive is being checked; wait for it to finish")
+	}
+	pcs := append([]*picCheck(nil), c.pics...)
+	c.mu.Unlock()
+	redo := map[string]bool{}
+	for _, pc := range pcs {
+		if len(pc.Broken) == 0 {
+			continue
+		}
+		st, err := ps.Store(pc.Store, false)
+		if err != nil || st == nil {
+			return fmt.Errorf("%s: %v", pc.Name, err)
+		}
+		if err := st.Forget(pc.Broken); err != nil {
+			return err
+		}
+		if pc.Store == pictures.Commons { // used by every language
+			for _, db := range s.Lib.PictureJobs() {
+				redo[db] = true
+			}
+		} else {
+			redo[pc.Store] = true
+		}
+		c.mu.Lock()
+		pc.Broken = nil
+		c.mu.Unlock()
+	}
+	again := false
+	for db := range redo {
+		has, err := s.Lib.RefetchPictures(db)
+		if err != nil {
+			return err
+		}
+		again = again || has
+	}
+	note := "Taken out of the drive. They are downloaded again when the computer is online: the picture download goes back over the articles, skipping the pictures still kept."
+	if !again {
+		note = "Taken out of the drive. They are downloaded again when their articles are read with the computer online."
+	}
+	c.mu.Lock()
+	for _, pc := range pcs {
+		if pc.Damaged > 0 && pc.Broken == nil {
+			pc.Note = note
+		}
+	}
+	c.mu.Unlock()
 	return nil
 }

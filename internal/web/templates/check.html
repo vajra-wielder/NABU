@@ -1,6 +1,6 @@
 {{define "check.html"}}{{template "head" .}}
 <h1 style="margin-top:32px">Check the drive</h1>
-<p class="muted prose">Pulled out while busy, or on a loose connection, a drive can come back with damaged files. Every bundle of articles carries checksums, so NABU can read them all and tell exactly which articles are damaged. With repair data on the drive (about 3% of a Wikipedia's size), damaged parts are mended on the spot; without it, they can be copied back from another NABU drive with the same Wikipedia (one made with <a href="/nabu/copy">Make a copy</a>): plug both in and press <em>Repair</em>. Indexes are rebuilt from the dump; pictures are not checked (they can be downloaded again).</p>
+<p class="muted prose">Pulled out while busy, or on a loose connection, a drive can come back with damaged files. Every bundle of articles carries checksums, so NABU can read them all and tell exactly which articles are damaged. With repair data on the drive (about 3% of a Wikipedia's size), damaged parts are mended on the spot; without it, they can be copied back from another NABU drive with the same Wikipedia (one made with <a href="/nabu/copy">Make a copy</a>): plug both in and press <em>Repair</em>. Indexes are rebuilt from the dump. Pictures kept for reading offline are read too; damaged ones can be downloaded again.</p>
 
 {{if not .Local}}
 <div class="notice">The drive can only be checked on the computer running NABU.</div>
@@ -10,7 +10,7 @@
 <div class="notice">
   <strong>{{if hasPrefix .Book "Making"}}{{.Book}}…{{else}}Checking {{.Book}}…{{end}}</strong>
   <div class="progress"><div style="width:{{pct .Done .Total}}%"></div></div>
-  <p class="small muted">{{count .Done}} of {{count .Total}} bundles · {{.Timer}}. Reading goes on as usual meanwhile. <a href="#" data-action="check-stop">Stop</a></p>
+  <p class="small muted">{{count .Done}} of {{count .Total}} {{if .Unit}}{{.Unit}}{{else}}bundles{{end}} · {{.Timer}}. Reading goes on as usual meanwhile. <a href="#" data-action="check-stop">Stop</a></p>
 </div>
 {{else}}
 <p><a class="btn primary" href="#" data-action="check-start">{{if .Finished.IsZero}}Check the drive{{else}}Check again{{end}}</a>
@@ -33,6 +33,15 @@
   {{else}}<p class="small">To repair them, plug in another NABU drive with the same dump of {{.Name}} and check again. Everything else reads as usual.</p>{{end}}
   {{end}}
   {{if .Index}}<p class="small">The title index is damaged ({{.Index}}). <a href="#" data-action="check-reindex" data-book="{{.ID}}">Build it again</a> (a few minutes).</p>{{end}}
+</div>
+{{end}}
+
+{{range .Pictures}}
+<div class="notice{{if .Broken}} bad{{else}} ok{{end}}">
+  <strong>{{.Name}}</strong>:
+  {{if not .Damaged}}all {{count (int64 .Pictures)}} pictures ({{count .MB}} MB) are whole.{{else}}{{.Damaged}} of {{count (int64 .Pictures)}} pictures are damaged.{{end}}
+  {{if .Broken}}<p><a class="btn" href="#" data-action="check-pictures">Download them again</a> <span class="small muted">The damaged ones are taken out of the drive, and fetched again when the computer is online.</span></p>{{end}}
+  {{if .Note}}<p class="small">{{.Note}}</p>{{end}}
 </div>
 {{end}}
 {{end}}

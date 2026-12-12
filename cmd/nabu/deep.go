@@ -627,8 +627,50 @@ func cmdCheck(args []string) error {
 		fmt.Printf("  Repaired %d of them from %s.\n", n, filepath.Dir(copies[0].Pairs[0].Index))
 		damagedAll += len(res.Damaged) - n
 	}
+	if err := checkPictures(d.Pictures, want, ctx.Done()); err != nil {
+		return err
+	}
 	if damagedAll > 0 {
 		return fmt.Errorf("%d bundles are still damaged", damagedAll)
+	}
+	return nil
+}
+
+// checkPictures reads the pictures kept on the drive (of the wikis named,
+// and those every language shares) and reports damaged ones. Taking them out (so they are downloaded again) is left to the
+// Check the drive page: NABU may have the pictures open meanwhile.
+func checkPictures(dir string, want map[string]bool, stop <-chan struct{}) error {
+	es, _ := os.ReadDir(dir)
+	for _, e := range es {
+		if len(want) > 0 && !want[e.Name()] && e.Name() != pictures.Commons {
+			continue
+		}
+		sub := filepath.Join(dir, e.Name())
+		if _, err := os.Stat(filepath.Join(sub, "index.bin")); err != nil {
+			if _, err := os.Stat(filepath.Join(sub, "recent.bin")); err != nil {
+				continue
+			}
+		}
+		st, err := pictures.Open(sub)
+		if err != nil {
+			fmt.Printf("pictures/%s: could not be opened: %v\n", e.Name(), err)
+			continue
+		}
+		pr := newProgress("checking pictures/" + e.Name())
+		res, err := st.Check(pictures.CheckOptions{Stop: stop, Progress: func(d, t int64) { pr.update(d>>20, t>>20) }})
+		took := pr.done()
+		st.Release()
+		if err != nil {
+			return err
+		}
+		if res.Pictures == 0 {
+			continue
+		}
+		if len(res.Broken) == 0 {
+			fmt.Printf("pictures/%s: all %d pictures are whole (checked in %s).\n", e.Name(), res.Pictures, took)
+		} else {
+			fmt.Printf("pictures/%s: %d of %d pictures are damaged. To download them again, open Check the drive in NABU.\n", e.Name(), len(res.Broken), res.Pictures)
+		}
 	}
 	return nil
 }

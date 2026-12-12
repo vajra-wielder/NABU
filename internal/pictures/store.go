@@ -184,10 +184,16 @@ func (s *Store) loadRecent() error {
 				break
 			}
 		}
-		if _, dup := s.recent[e.key]; !dup && e.length() > 0 {
-			if _, ok := s.lookupIndex(e.key); !ok {
-				s.count++
-			}
+		prev, had := s.recent[e.key]
+		if !had {
+			prev, had = s.lookupIndex(e.key)
+		}
+		hadData := had && prev != forgotten && prev&0xffffff != 0
+		switch {
+		case e.loc == forgotten && hadData:
+			s.count--
+		case e.loc != forgotten && e.length() > 0 && !hadData:
+			s.count++
 		}
 		s.recent[e.key] = e.loc
 		good = i + entrySize
@@ -227,7 +233,7 @@ func (s *Store) lookupIndex(key uint64) (uint64, bool) {
 
 func (s *Store) lookup(key uint64) (entry, bool) {
 	if loc, ok := s.recent[key]; ok {
-		return entry{key, loc}, true
+		return entry{key, loc}, loc != forgotten
 	}
 	loc, ok := s.lookupIndex(key)
 	return entry{key, loc}, ok
@@ -404,20 +410,28 @@ func (s *Store) compact() error {
 			}
 			k, loc := binary.LittleEndian.Uint64(b[:]), binary.LittleEndian.Uint64(b[8:])
 			for ki < len(keys) && keys[ki] < k {
-				put(keys[ki], s.recent[keys[ki]])
+				if loc := s.recent[keys[ki]]; loc != forgotten {
+					put(keys[ki], loc)
+				}
 				ki++
 			}
 			if ki < len(keys) && keys[ki] == k {
-				if nl := s.recent[k]; nl&0xffffff != 0 || loc&0xffffff == 0 {
+				nl := s.recent[k]
+				ki++
+				if nl == forgotten {
+					continue // taken out (damaged): known no more
+				}
+				if nl&0xffffff != 0 || loc&0xffffff == 0 {
 					loc = nl // a picture found after all replaces "missing"
 				}
-				ki++
 			}
 			put(k, loc)
 		}
 	}
 	for ; ki < len(keys); ki++ {
-		put(keys[ki], s.recent[keys[ki]])
+		if loc := s.recent[keys[ki]]; loc != forgotten {
+			put(keys[ki], loc)
+		}
 	}
 	if err := w.Flush(); err != nil {
 		out.Close()

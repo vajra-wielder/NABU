@@ -207,6 +207,7 @@ everything and names any damaged articles.
   the spot. Setup makes repair data by itself.
 - Without repair data, damaged parts can be copied back from another NABU drive with
   the same dump.
+- Pictures are read too. Damaged ones can be downloaded again with one click.
 
 **Battery.** On battery, picture downloads and index building pause until the
 computer is plugged in, so the battery lasts for reading. A setting on the Updates page

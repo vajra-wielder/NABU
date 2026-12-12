@@ -89,7 +89,7 @@ prepare)
 	;;
 check)
 	run_step check "$NABU_BIN" check --drive "$DRIVE" "$WIKI"
-	say "    $(tr '\r' '\n' < "$OUT/check.log" | grep -v '^\s*$' | tail -1)"
+	tr '\r' '\n' < "$OUT/check.log" | grep -v '^\s*$' | grep -v '^ *checking ' | grep -E 'bundles|pictures/' | sed 's/^ */    /' | tee -a "$REPORT"
 	;;
 serve)
 	# NABU_FROM_COPY: serve from this very program, not a copy it starts

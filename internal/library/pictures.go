@@ -252,16 +252,74 @@ func (l *Library) RemovePictures(db string) error {
 		return nil
 	}
 	l.PausePictures(db)
-	for i := 0; i < 50; i++ { // let a running download stop
+	l.waitStopped(db)
+	return l.pics.Remove(db)
+}
+
+// waitStopped lets a wiki's running picture download stop (and save
+// where it got to).
+func (l *Library) waitStopped(db string) {
+	for i := 0; i < 50; i++ {
 		l.pj.mu.Lock()
 		r := l.pj.running
 		l.pj.mu.Unlock()
 		if r != db {
-			break
+			return
 		}
 		time.Sleep(100 * time.Millisecond)
 	}
-	return l.pics.Remove(db)
+}
+
+// RefetchPictures sends a wiki's picture download back to its first
+// bundle, so pictures taken out of the store (damaged ones) are fetched
+// again; those still kept are skipped, which is quick. A download the
+// reader paused stays paused, and goes back over them when resumed. It
+// reports whether the wiki has a download at all.
+func (l *Library) RefetchPictures(db string) (bool, error) {
+	if l.pics == nil {
+		return false, nil
+	}
+	dir := l.picDir(db)
+	if _, err := pictures.LoadJob(dir); err != nil {
+		return false, nil
+	}
+	l.pj.mu.Lock()
+	ps := l.pj.state[db]
+	active := ps != nil && (ps.state == PicQueued || ps.state == PicRunning || ps.state == PicDone)
+	l.pj.mu.Unlock()
+	if active {
+		l.PausePictures(db)
+		l.waitStopped(db)
+	}
+	j, err := pictures.LoadJob(dir) // as the stopped download left it
+	if err != nil {
+		return true, err
+	}
+	resume := active || (j.Done && !j.Paused)
+	j.Pass, j.Stream, j.Done, j.FirstDone = 0, 0, false, false
+	if err := j.Save(dir); err != nil {
+		return true, err
+	}
+	if !resume {
+		return true, nil
+	}
+	return true, l.StartPictures(db, j.Mode)
+}
+
+// PictureJobs lists the wikis with a picture download (started, paused
+// or done).
+func (l *Library) PictureJobs() []string {
+	if l.pics == nil {
+		return nil
+	}
+	var dbs []string
+	es, _ := os.ReadDir(l.pics.Dir)
+	for _, e := range es {
+		if _, err := pictures.LoadJob(filepath.Join(l.pics.Dir, e.Name())); err == nil {
+			dbs = append(dbs, e.Name())
+		}
+	}
+	return dbs
 }
 
 func (l *Library) picWorker() {
