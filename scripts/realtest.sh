@@ -14,6 +14,7 @@
 #   NABU_TEST   the test folder NABU uses when run from the source code
 #   WIKI        the wiki to test            (default: enwiki)
 #   CRAWL       random articles to open     (default: 3000)
+#   PICS        random articles whose pictures are checked (default: 300)
 #   PORT        port for the test server    (default: 8765)
 #
 # Shows each step live, and writes a short report (meant to be read whole)
@@ -41,6 +42,7 @@ command -v cygpath >/dev/null && NABU_DRIVE=$(cygpath -u "$NABU_DRIVE") # C:\...
 DRIVE=$NABU_DRIVE
 WIKI=${WIKI:-enwiki}
 CRAWL=${CRAWL:-3000}
+PICS=${PICS:-300}
 PORT=${PORT:-8765}
 OUT=$ROOT/docs/realtest/realtest-$WIKI
 mkdir -p "$OUT" "$DRIVE/realtest"
@@ -183,6 +185,36 @@ serve)
 	st=$(curl -s --max-time 20 "http://127.0.0.1:$PORT/nabu/api/status")
 	line=$(printf '%s' "$st" | tr '{' '\n' | grep "\"wiki\":\"$WIKI\"" | grep -o '"line":"[^"]*"' | head -1 | sed 's/^"line":"//; s/"$//')
 	say "[pictures] ${line:-none kept}"
+	pic_cover() { # label, then a curl config of articles to open: what readers see offline
+		local label=$1 dir="$OUT/pics"
+		rm -rf "$dir"; mkdir -p "$dir"
+		(cd "$dir" && curl -s -L --max-time 60 -K "$2"; true)
+		# every picture an article asks for, the first being its main one
+		(cd "$dir" && grep -o 'src="/nabu/img/[^"]*"' a*.html 2>/dev/null) |
+			sed 's/^\(a[0-9]*\)\.html:src="\(.*\)"$/\1 \2/; s/&amp;/\&/g; s/&#39;/'"'"'/g' > "$dir/refs"
+		awk '{print $2}' "$dir/refs" | sort -u | awk -v b="http://127.0.0.1:$PORT" '{printf "url = \"%s%s\"\noutput = \"pic.bin\"\n", b, $1}' > "$dir/pics.curl"
+		: > "$dir/got"
+		[ -s "$dir/pics.curl" ] && (cd "$dir" && curl -s --max-time 60 -K pics.curl -w '%{http_code} %{time_total} %{size_download} %{url_effective}\n') >> "$dir/got"
+		local arts; arts=$(ls "$dir"/a*.html 2>/dev/null | wc -l)
+		awk '$1 == 200 {print $2}' "$dir/got" > "$dir/times"
+		read -r med max <<< "$(stats "$dir/times")"
+		say "[$label] $(awk -v med="$med" -v max="$max" -v arts="$arts" -v b="http://127.0.0.1:$PORT" '
+			FNR == NR { u = $4; sub("^" b, "", u); ok[u] = ($1 == 200); if ($1 == 200) { n++; kb += $3/1024 }; next }
+			{ refs++; if (ok[$2]) shown++; if (!($1 in seen)) { seen[$1] = 1; withpic++; if (ok[$2]) main++ } }
+			END {
+				printf "%d articles, %d with pictures: main picture shows in %d (%.0f%%); all pictures: %d of %d shown (%.0f%%)", arts, withpic, main, (withpic ? 100*main/withpic : 0), shown, refs, (refs ? 100*shown/refs : 0)
+				if (n) printf "; from the drive: median %ss, max %ss, %.0f KB each", med, max, kb/n
+			}' "$dir/got" "$dir/refs")"
+		rm -rf "$dir"
+	}
+	for ((n = 1; n <= PICS; n++)); do printf 'url = "%s/random?n=p%d"\noutput = "a%d.html"\n' "$BASE" "$n" "$n"; done > "$OUT/pics-random.curl"
+	pic_cover "pictures offline" "$OUT/pics-random.curl"
+	n=0; for t in "United States" "World War II" "India" "Barack Obama" "Elizabeth II" "Albert Einstein" \
+		"Paris" "Tokyo" "Mount Everest" "Photosynthesis" "The Beatles" "Moon" "Ancient Egypt" "Leonardo da Vinci"; do
+		n=$((n+1)); printf 'url = "%s/wiki/%s"\noutput = "a%d.html"\n' "$BASE" "$(enc "${t// /_}")" "$n"
+	done > "$OUT/pics-long.curl"
+	pic_cover "pictures long articles" "$OUT/pics-long.curl"
+	rm -f "$OUT/pics-random.curl" "$OUT/pics-long.curl"
 	job="$DRIVE/pictures/$WIKI/job.json"
 	if [ -f "$job" ]; then
 		num() { grep -o "\"$1\": *[0-9.]*" "$job" | head -1 | sed 's/.*: *//'; }
