@@ -1,20 +1,30 @@
-NABU real-data test  2026-12-08 12:24Z  MINGW64_NT-10.0-26300  NABU dev (windows/amd64, go1.24.7)
+NABU real-data test  2026-12-13 10:49Z  MINGW64_NT-10.0-26300  NABU dev (windows/amd64, go1.24.7)
 drive /c/Users/Dev/Projects/NABU-test  wiki enwiki
 NABU folder: C:\Users\Dev\Projects\NABU-test
   enwiki  2026-11-01  1 file(s), 22.8 GB: Wikipedia, en, 23139728 pages (19357214 in main namespace), main page "Main Page"
-[prepare] PASS in 0.3 s
+[prepare] PASS in 0.9 s
     title index 463M, full-text 2.5G, dumps 23G
-[check] PASS in 613.7 s
-    enwiki-20261101: all 883890 bundles are intact (checked in 10 min).
-[startup] server answering after 0.4 s
-[titles] 20 requests, 0 failed, median 0.096s, max 0.800s
-[fulltext] 10 requests, 0 failed, median 0.084s, max 0.222s
-[long] 10 requests, 0 failed, median 0.079s, max 0.132s
-[odd] 14 requests, 0 failed, median 0.038s, max 0.136s
-[crawl] 3000 random articles, 0 failed, median 0.027s, max 0.344s, 0 over 2 s
+[check] PASS in 572.6 s
+    enwiki-20261101: all 883890 bundles are intact (checked in 8 min).
+    pictures/commons: 303 of 300589 pictures are damaged. To download them again, open Check the drive in NABU.
+    pictures/enwiki: 175 of 55829 pictures are damaged. To download them again, open Check the drive in NABU.
+[startup] server answering after 1.2 s
+[titles] 20 requests, 0 failed, median 0.121s, max 0.257s
+[fulltext] 10 requests, 0 failed, median 0.131s, max 0.167s
+[long] 10 requests, 0 failed, median 0.151s, max 0.236s
+[odd] 14 requests, 0 failed, median 0.045s, max 0.234s
+[crawl] 3000 random articles, 0 failed, median 0.041s, max 0.283s, 0 over 2 s
 [failures] 0 total
 [server log] 0 error/panic lines
-[memory] server peak RSS 384 MB
-[pictures] Keeping the main picture of each article for reading offline: 3.5% · 135,827 pictures, 2.2 GB (shared by all languages, plus this one's own) · all pictures: 2.4 GB of 85.0 GB set aside · waiting: NABU is set to stay offline
-[pictures job] main pictures: 136251 downloaded, 510 not on Wikimedia, in 26.8 h of running (5083 an hour); pass 1 of 3 (long articles first), bundle 92651 of 883890; Essentials first: done; finished: false
+[memory] server peak RSS 376 MB
+[pictures] Keeping the main picture of each article for reading offline: 18.1% · 356,454 pictures, 5.5 GB (shared by all languages, plus this one's own) · all pictures: 5.9 GB of 85.0 GB set aside · waiting: NABU is set to stay offline
+[pictures offline] 300 articles, 148 with pictures: main picture shows in 27 (18%); all pictures: 36 of 315 shown (11%); from the drive: median 0.001s, max 0.007s, 20 KB each
+[pictures long articles] 14 articles, 14 with pictures: main picture shows in 14 (100%); all pictures: 160 of 623 shown (26%); from the drive: median 0.001s, max 0.007s, 22 KB each
+[pictures job] main pictures: 356784 downloaded, 1131 not on Wikimedia, in 82.7 h of running (4316 an hour); pass 1 of 3 (long articles first), bundle 479668 of 883890; Essentials first: done; finished: false
+[pictures time] of 82.7 h: downloading 0.5 h (2 at a time, added up; 0.93 s a picture, 30 KB each), speed limit 0.0 h, lookups 0.0 h (39 requests), slowed down by Wikimedia 0.0 h (0 times), waiting for the connection 0.0 h
+[copy] PASS in 12.3 s
+    Done in 12 s: 5.5 GB copied (465 MB/s), 0 B already there.
+[copy-again] PASS in 1.1 s
+    Done in 1 s: 688 KB copied (687 KB/s), 5.5 GB already there.
+    the copy is kept in /c/Users/Dev/Projects/NABU-test-copy for the next test
 done. Full logs in /c/Users/Dev/Projects/NABU/docs/realtest/realtest-enwiki
