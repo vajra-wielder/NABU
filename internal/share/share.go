@@ -284,10 +284,7 @@ func checkDest(root, dest string) error {
 
 func (c *Copier) run(ctx context.Context, root, dest string, files []File) {
 	defer sysutil.KeepAwake()()
-	// Picture packs before their index: a copy stopped halfway never has
-	// an index naming pictures its packs do not hold yet.
-	files = append([]File(nil), files...)
-	sort.SliceStable(files, func(i, j int) bool { return isPack(files[i].Rel) && !isPack(files[j].Rel) })
+	files = packsFirst(files)
 	err := func() error {
 		for _, f := range files {
 			if ctx.Err() != nil {
@@ -323,6 +320,15 @@ func (c *Copier) run(ctx context.Context, root, dest string, files []File) {
 	default:
 		c.p.State, c.p.Err = "failed", explain(err)
 	}
+}
+
+// packsFirst returns the files with the picture packs before their index
+// (a copy of the list): a copy stopped halfway never has an index naming
+// pictures its packs do not hold yet.
+func packsFirst(files []File) []File {
+	files = append([]File(nil), files...)
+	sort.SliceStable(files, func(i, j int) bool { return isPack(files[i].Rel) && !isPack(files[j].Rel) })
+	return files
 }
 
 // isPack: a picture pack, which only ever grows at its end.

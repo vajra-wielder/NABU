@@ -4,7 +4,6 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
-	"sort"
 	"strings"
 	"testing"
 	"time"
@@ -171,7 +170,7 @@ func TestCopyPicturesAgain(t *testing.T) {
 
 func TestPacksFirst(t *testing.T) {
 	fs := []File{{Rel: "pictures/enwiki/index.bin"}, {Rel: "READ ME FIRST.txt"}, {Rel: "pictures/enwiki/pictures-000.pack"}}
-	sort.SliceStable(fs, func(i, j int) bool { return isPack(fs[i].Rel) && !isPack(fs[j].Rel) })
+	fs = packsFirst(fs)
 	if fs[0].Rel != "pictures/enwiki/pictures-000.pack" || fs[1].Rel != "pictures/enwiki/index.bin" {
 		t.Fatalf("order: %+v", fs)
 	}
