@@ -660,10 +660,8 @@ func checkPictures(dir string, want map[string]bool, stop <-chan struct{}) error
 			continue
 		}
 		sub := filepath.Join(dir, e.Name())
-		if _, err := os.Stat(filepath.Join(sub, "index.bin")); err != nil {
-			if _, err := os.Stat(filepath.Join(sub, "recent.bin")); err != nil {
-				continue
-			}
+		if !pictures.HasStore(sub) {
+			continue
 		}
 		st, err := pictures.Open(sub)
 		if err != nil {

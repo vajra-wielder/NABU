@@ -51,10 +51,8 @@ func (s *Service) Store(db string, create bool) (*Store, error) {
 		return nil, errClosed
 	}
 	dir := filepath.Join(s.Dir, db)
-	if _, err := os.Stat(filepath.Join(dir, "index.bin")); err != nil && !create {
-		if _, err := os.Stat(filepath.Join(dir, "recent.bin")); err != nil {
-			return nil, nil
-		}
+	if !create && !HasStore(dir) {
+		return nil, nil
 	}
 	st, err := Open(dir)
 	if err != nil {

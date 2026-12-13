@@ -70,6 +70,10 @@ func (e entry) pack() int     { return int(e.loc >> 56) }
 func (e entry) offset() int64 { return int64(e.loc >> 24 & 0xffffffff) }
 func (e entry) length() int   { return int(e.loc & 0xffffff) }
 
+// holds reports whether an entry's loc points at a picture: not one
+// known to be missing (no length), nor one forgotten (no length either).
+func holds(loc uint64) bool { return loc&0xffffff != 0 }
+
 // Store is the pictures of one wiki.
 type Store struct {
 	Dir string
@@ -121,6 +125,16 @@ func (s *Store) packPath(i int) string {
 func (s *Store) indexPath() string  { return filepath.Join(s.Dir, "index.bin") }
 func (s *Store) recentPath() string { return filepath.Join(s.Dir, "recent.bin") }
 
+// HasStore reports whether dir holds a picture store (its index, or
+// pictures kept since the index was last merged).
+func HasStore(dir string) bool {
+	if _, err := os.Stat(filepath.Join(dir, "index.bin")); err == nil {
+		return true
+	}
+	_, err := os.Stat(filepath.Join(dir, "recent.bin"))
+	return err == nil
+}
+
 func (s *Store) openIndex() error {
 	f, err := drivefile.OpenRead(s.indexPath())
 	if errors.Is(err, os.ErrNotExist) {
@@ -148,7 +162,7 @@ func (s *Store) openIndex() error {
 		if _, err := io.ReadFull(r, e[:]); err != nil {
 			break
 		}
-		if binary.LittleEndian.Uint64(e[8:])&0xffffff != 0 {
+		if holds(binary.LittleEndian.Uint64(e[8:])) {
 			s.count++
 		}
 	}
@@ -188,11 +202,11 @@ func (s *Store) loadRecent() error {
 		if !had {
 			prev, had = s.lookupIndex(e.key)
 		}
-		hadData := had && prev != forgotten && prev&0xffffff != 0
+		hadData := had && holds(prev)
 		switch {
 		case e.loc == forgotten && hadData:
 			s.count--
-		case e.loc != forgotten && e.length() > 0 && !hadData:
+		case holds(e.loc) && !hadData:
 			s.count++
 		}
 		s.recent[e.key] = e.loc

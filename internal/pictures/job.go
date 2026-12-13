@@ -369,10 +369,7 @@ func fetchAll(ctx context.Context, list []string, st Stores, f *Fetcher, host st
 				return ctx.Err()
 			}
 			waiting("no connection to Wikimedia; trying again")
-			start := time.Now()
-			slept := sleep(ctx, wait)
-			f.WaitedOffline(time.Since(start))
-			if !slept {
+			if !sleepOffline(ctx, f, wait) {
 				return ctx.Err()
 			}
 		}
@@ -451,10 +448,7 @@ func downloadAll(ctx context.Context, todo []Info, st Stores, f *Fetcher, busy B
 							break
 						}
 						waiting("no connection to Wikimedia; trying again")
-						start := time.Now()
-						slept := sleep(ctx, wait)
-						f.WaitedOffline(time.Since(start))
-						if !slept {
+						if !sleepOffline(ctx, f, wait) {
 							return
 						}
 						continue
@@ -479,6 +473,14 @@ func sleep(ctx context.Context, d time.Duration) bool {
 	case <-t.C:
 		return true
 	}
+}
+
+// sleepOffline waits for the connection to come back, and counts the
+// time waited in the fetcher's totals.
+func sleepOffline(ctx context.Context, f *Fetcher, d time.Duration) bool {
+	start := time.Now()
+	defer func() { f.WaitedOffline(time.Since(start)) }()
+	return sleep(ctx, d)
 }
 
 func minDur(a, b time.Duration) time.Duration {

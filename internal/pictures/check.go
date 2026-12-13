@@ -147,13 +147,13 @@ func (s *Store) entries() ([]entry, []*drivefile.File, error) {
 				return nil, nil, err
 			}
 			k, loc := binary.LittleEndian.Uint64(b[:]), binary.LittleEndian.Uint64(b[8:])
-			if _, newer := s.recent[k]; !newer && loc&0xffffff != 0 && loc != forgotten {
+			if _, newer := s.recent[k]; !newer && holds(loc) {
 				es = append(es, entry{k, loc})
 			}
 		}
 	}
 	for k, loc := range s.recent {
-		if loc&0xffffff != 0 && loc != forgotten {
+		if holds(loc) {
 			es = append(es, entry{k, loc})
 		}
 	}
