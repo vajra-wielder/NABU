@@ -39,7 +39,7 @@
 {{range .Pictures}}
 <div class="notice{{if .Broken}} bad{{else}} ok{{end}}">
   <strong>{{.Name}}</strong>:
-  {{if not .Damaged}}all {{count (int64 .Pictures)}} pictures ({{count .MB}} MB) are whole.{{else}}{{.Damaged}} of {{count (int64 .Pictures)}} pictures are damaged.{{end}}
+  {{if not .Damaged}}all {{count (int64 .Pictures)}} pictures ({{count .MB}} MB) are whole.{{else}}{{.Damaged}} of {{count (int64 .Pictures)}} pictures are damaged ({{.Faults}}).{{end}}
   {{if .Broken}}<p><a class="btn" href="#" data-action="check-pictures">Download them again</a> <span class="small muted">The damaged ones are taken out of the drive, and fetched again when the computer is online.</span></p>{{end}}
   {{if .Note}}<p class="small">{{.Note}}</p>{{end}}
 </div>

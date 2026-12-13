@@ -232,12 +232,16 @@ serve)
 		if grep -q '"download_ms"' "$job"; then
 			say "[pictures time] $(awk -v s="${secs:-0}" -v dl="$(num downloads)" -v by="$(num bytes)" \
 				-v dms="$(num download_ms)" -v rms="$(num rate_ms)" -v lk="$(num lookups)" -v lms="$(num lookup_ms)" \
-				-v sd="$(num slow_downs)" -v pms="$(num paused_ms)" -v oms="$(num offline_ms)" '
+				-v sd="$(num slow_downs)" -v pms="$(num paused_ms)" -v oms="$(num offline_ms)" -v run="$(num run_ms)" '
 				function h(m) { return sprintf("%.1f h", m/3600000) }
 				BEGIN {
-					printf "of %.1f h: downloading %s (2 at a time, added up; %.2f s a picture, %.0f KB each), ", s/3600, h(dms), (dl > 0 ? dms/dl/1000 : 0), (dl > 0 ? by/dl/1024 : 0)
+					if (run > 0) printf "of %.1f h measured (%d pictures, %d an hour): ", run/3600000, dl, dl*3600000/run
+					else printf "of %.1f h: ", s/3600
+					printf "downloading %s (2 at a time, added up; %.2f s a picture, %.0f KB each), ", h(dms), (dl > 0 ? dms/dl/1000 : 0), (dl > 0 ? by/dl/1024 : 0)
 					printf "speed limit %s, lookups %s (%d requests), ", h(rms), h(lms), lk
 					printf "slowed down by Wikimedia %s (%d times), waiting for the connection %s", h(pms), sd, h(oms)
+					rest = run - dms/2 - rms/2 - lms - pms - oms # downloads and their waits run 2 at a time
+					if (run > 0 && rest > 0) printf ", the rest (reading articles, choosing and keeping pictures) %s", h(rest)
 				}')"
 		else
 			say "[pictures time] not recorded yet (the download has not run since this was added)"

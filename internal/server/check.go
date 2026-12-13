@@ -45,6 +45,7 @@ type picCheck struct {
 	MB       int64
 	Broken   []uint64 // damaged pictures, until taken out
 	Damaged  int
+	Faults   string // what was wrong with them
 	Note     string
 }
 
@@ -340,6 +341,7 @@ func (s *Server) checkPictures(stop <-chan struct{}) error {
 			return err
 		}
 		pc.Pictures, pc.MB, pc.Broken, pc.Damaged = res.Pictures, res.Bytes>>20, res.Broken, len(res.Broken)
+		pc.Faults = pictures.FaultList(res.Faults)
 		if pc.Pictures == 0 {
 			continue
 		}

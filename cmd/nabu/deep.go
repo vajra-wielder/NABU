@@ -681,7 +681,11 @@ func checkPictures(dir string, want map[string]bool, stop <-chan struct{}) error
 		if len(res.Broken) == 0 {
 			fmt.Printf("pictures/%s: all %d pictures are whole (checked in %s).\n", e.Name(), res.Pictures, took)
 		} else {
-			fmt.Printf("pictures/%s: %d of %d pictures are damaged. To download them again, open Check the drive in NABU.\n", e.Name(), len(res.Broken), res.Pictures)
+			fmt.Printf("pictures/%s: %d of %d pictures are damaged (%s). To download them again, open Check the drive in NABU.\n",
+				e.Name(), len(res.Broken), res.Pictures, pictures.FaultList(res.Faults))
+			for _, s := range res.Samples {
+				fmt.Printf("    %s\n", s)
+			}
 		}
 	}
 	return nil

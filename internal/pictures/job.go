@@ -174,6 +174,7 @@ func Run(ctx context.Context, j *Job, rd *dump.Reader, st Stores, f *Fetcher, ho
 	save := func() {
 		j.Seconds = elapsed()
 		j.Time = jobTime.add(f.Stats().add(statsAtStart, -1), 1)
+		j.Time.RunMS = jobTime.RunMS + ms(time.Since(runStart))
 		j.Save(st.Wiki.Dir)
 		st.Sync()
 	}

@@ -39,6 +39,33 @@ func TestWhole(t *testing.T) {
 			t.Errorf("%s: zeroed start seen as whole", name)
 		}
 	}
+	// Original files sometimes carry extra bytes after the end: still whole.
+	for name, d := range map[string][]byte{"jpeg": jpg, "png": pngData, "gif": gifData} {
+		junk := append(append([]byte(nil), d...), bytes.Repeat([]byte("trailer;"), 300)...)
+		if f := Fault(junk); f != "" {
+			t.Errorf("%s with extra bytes after its end: %s", name, f)
+		}
+	}
+	// A lost write: 4 KB of zeros in the middle of a bigger picture.
+	big := image.NewRGBA(image.Rect(0, 0, 300, 200))
+	for i := range big.Pix {
+		big.Pix[i] = uint8(i * 7 % 251)
+	}
+	var bb bytes.Buffer
+	jpeg.Encode(&bb, big, &jpeg.Options{Quality: 95})
+	lost := append([]byte(nil), bb.Bytes()...)
+	if len(lost) < 3*4096 {
+		t.Fatalf("test picture too small: %d", len(lost))
+	}
+	for i := 4096; i < 2*4096; i++ {
+		lost[i] = 0
+	}
+	if Fault(bb.Bytes()) != "" || Fault(lost) != "zeros inside (a lost write)" {
+		t.Errorf("lost write: %q (the whole one: %q)", Fault(lost), Fault(bb.Bytes()))
+	}
+	if Fault(make([]byte, 5000)) != "zeros, not a picture" {
+		t.Error("zeros seen as something else")
+	}
 	if Whole([]byte("<html>not a picture</html>")) {
 		t.Error("a web page seen as a picture")
 	}

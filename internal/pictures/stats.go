@@ -19,6 +19,7 @@ type FetchStats struct {
 	SlowDowns  int64 `json:"slow_downs"`  // times Wikimedia said 429 or 503
 	PausedMS   int64 `json:"paused_ms"`   // waited because it did
 	OfflineMS  int64 `json:"offline_ms"`  // waited for the connection to come back
+	RunMS      int64 `json:"run_ms"`      // the job's running time these cover
 }
 
 func (a FetchStats) add(b FetchStats, sign int64) FetchStats {
@@ -27,7 +28,7 @@ func (a FetchStats) add(b FetchStats, sign int64) FetchStats {
 		DownloadMS: a.DownloadMS + sign*b.DownloadMS, RateMS: a.RateMS + sign*b.RateMS,
 		Lookups: a.Lookups + sign*b.Lookups, LookupMS: a.LookupMS + sign*b.LookupMS,
 		SlowDowns: a.SlowDowns + sign*b.SlowDowns, PausedMS: a.PausedMS + sign*b.PausedMS,
-		OfflineMS: a.OfflineMS + sign*b.OfflineMS,
+		OfflineMS: a.OfflineMS + sign*b.OfflineMS, RunMS: a.RunMS + sign*b.RunMS,
 	}
 }
 
