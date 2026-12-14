@@ -43,13 +43,15 @@ type CheckResult struct {
 	Samples  []string       // a few of them, byte by byte (for a report)
 }
 
-// Whole reports whether data is a whole picture of a kind NABU keeps.
-func Whole(data []byte) bool { return Fault(data) == "" }
+// lostWrite is what the computer writes at a time: a stretch of zeros
+// this long is a write that never reached the drive.
+const lostWrite = 4096
 
 // Fault says what is wrong with a picture: "" when it is whole.
 func Fault(data []byte) string {
 	n := len(data)
 	r := bytes.NewReader(data)
+	head := data[:minInt(n, lostWrite)]
 	switch {
 	case n == 0:
 		return "empty"
@@ -84,14 +86,14 @@ func Fault(data []byte) string {
 		if int(binary.LittleEndian.Uint32(data[4:]))+8 > n {
 			return "WebP cut short"
 		}
-	case bytes.Count(data[:minInt(n, 4096)], []byte{0}) == minInt(n, 4096):
+	case bytes.Count(head, []byte{0}) == len(head):
 		return "zeros, not a picture"
 	case data[0] == '<':
 		return "a web page, not a picture"
 	default:
 		return "not a picture of a known kind"
 	}
-	if zeroRun(data) >= 4096 {
+	if zeroRun(data) >= lostWrite {
 		return "zeros inside (a lost write)"
 	}
 	return ""

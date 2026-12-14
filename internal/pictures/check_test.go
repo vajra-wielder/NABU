@@ -22,20 +22,20 @@ func testImages(t *testing.T) (jpg, pngData, gifData []byte) {
 	return a.Bytes(), b.Bytes(), c.Bytes()
 }
 
-func TestWhole(t *testing.T) {
+func TestFault(t *testing.T) {
 	jpg, pngData, gifData := testImages(t)
 	for name, d := range map[string][]byte{"jpeg": jpg, "png": pngData, "gif": gifData} {
-		if !Whole(d) {
+		if Fault(d) != "" {
 			t.Errorf("%s: whole picture seen as damaged", name)
 		}
-		if Whole(d[:len(d)*2/3]) {
+		if Fault(d[:len(d)*2/3]) == "" {
 			t.Errorf("%s: cut short, seen as whole", name)
 		}
 		z := append([]byte(nil), d...)
 		for i := 0; i < 32; i++ {
 			z[i] = 0
 		}
-		if Whole(z) {
+		if Fault(z) == "" {
 			t.Errorf("%s: zeroed start seen as whole", name)
 		}
 	}
@@ -66,7 +66,7 @@ func TestWhole(t *testing.T) {
 	if Fault(make([]byte, 5000)) != "zeros, not a picture" {
 		t.Error("zeros seen as something else")
 	}
-	if Whole([]byte("<html>not a picture</html>")) {
+	if Fault([]byte("<html>not a picture</html>")) == "" {
 		t.Error("a web page seen as a picture")
 	}
 }
