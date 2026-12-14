@@ -1,6 +1,6 @@
-NABU tests on real data, enwiki, 2026-12-13 10:48Z, MINGW64_NT-10.0-26300
-source code at 846eaf6 Copy: packs before their index in one place, which the test uses
-1. unit tests                                PASS           0m42s
-2. new readers against the old, on real articles PASS           0m02s
-3. realtest (NABU itself)                    PASS           13m05s
-4. studies of the search index               PASS           6m23s
+NABU tests on real data, enwiki, 2026-12-14 12:59Z, MINGW64_NT-10.0-26300
+source code at d599cbf Pictures check: Fault alone says whether a picture is whole (Whole was only the tests'); the 4 KB of a lost write named once, the start's zeros counted once
+1. unit tests                                PASS           0m56s
+2. new readers against the old, on real articles PASS           0m03s
+3. realtest (NABU itself)                    PASS           2m09s
+4. studies of the search index               PASS           12m26s
