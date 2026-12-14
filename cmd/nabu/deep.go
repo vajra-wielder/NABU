@@ -328,6 +328,10 @@ func cmdPictures(args []string) error {
 		}
 		// Most pictures are Commons ones, kept in the shared store.
 		line := fmt.Sprintf("\r  %5.1f%%  %d pictures, %s", pct, st.Pictures+st.Shared, update.HumanBytes(st.Bytes+st.SBytes))
+		if passes := len(pictures.Tiers); st.Total > 0 && st.Done < st.Total {
+			per := st.Total / passes // bundles in the dump
+			line += fmt.Sprintf(" · pass %d of %d, bundle %d of %d", st.Done/per+1, passes, st.Done%per, per)
+		}
 		if st.ETA > 0 {
 			line += fmt.Sprintf(", about %v left", st.ETA.Round(time.Minute))
 		}
