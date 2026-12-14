@@ -90,14 +90,45 @@ type Store struct {
 	logLen int64
 	bytes  int64 // total size of the packs
 	count  int   // pictures (not counting known-missing)
+
+	lock   *Lock // nil: this program alone uses the store (tests, tools)
+	gen    int   // the lock's generation the files were read under
+	closed bool
 }
 
-// Open opens (or starts) the store in dir.
-func Open(dir string) (*Store, error) {
-	if err := os.MkdirAll(dir, 0o755); err != nil {
+// Open opens (or starts) the store in dir, for this program alone.
+func Open(dir string) (*Store, error) { return open(dir, nil) }
+
+// OpenReadOnly opens the store in dir to look at, while another program
+// may be keeping pictures in it: it writes nothing.
+func OpenReadOnly(dir string) (*Store, error) { return open(dir, readOnly()) }
+
+func open(dir string, lock *Lock) (*Store, error) {
+	s := &Store{Dir: dir, lock: lock}
+	if err := s.load(); err != nil {
+		s.Close()
 		return nil, err
 	}
-	s := &Store{Dir: dir, recent: map[uint64]uint64{}}
+	return s, nil
+}
+
+// mayWrite reports, without taking the lock, whether this program may
+// change the store's files now: no other program is keeping pictures.
+func (s *Store) mayWrite() bool {
+	return s.lock == nil || !s.lock.Others()
+}
+
+// load reads the store's files (again); s.mu is held, or s is new.
+func (s *Store) load() error {
+	s.shut()
+	s.packs, s.cur, s.size, s.bytes, s.count = nil, 0, 0, 0, 0
+	s.recent, s.log, s.logLen = map[uint64]uint64{}, nil, 0
+	write := s.mayWrite()
+	if write {
+		if err := os.MkdirAll(s.Dir, 0o755); err != nil {
+			return err
+		}
+	}
 	for i := 0; ; i++ {
 		f, err := drivefile.OpenFile(s.packPath(i), os.O_RDWR, 0o644)
 		if err != nil {
@@ -109,14 +140,45 @@ func Open(dir string) (*Store, error) {
 		s.bytes += st.Size()
 	}
 	if err := s.openIndex(); err != nil {
-		s.Close()
-		return nil, err
+		return err
 	}
-	if err := s.loadRecent(); err != nil {
-		s.Close()
-		return nil, err
+	return s.loadRecent(write)
+}
+
+// writable takes the lock for a write, reading the files again when it
+// was taken anew; s.mu is held.
+func (s *Store) writable() bool {
+	if s.closed {
+		return false
 	}
-	return s, nil
+	if s.lock == nil {
+		return s.log != nil
+	}
+	held, gen := s.lock.Held()
+	if !held {
+		return false
+	}
+	if gen != s.gen {
+		s.gen = gen
+		if err := s.load(); err != nil {
+			return false
+		}
+	}
+	return s.log != nil
+}
+
+// mine reports whether this program writes the store now (without
+// taking the lock); s.mu is held.
+func (s *Store) mine() bool {
+	return !s.closed && s.log != nil && (s.lock == nil || s.lock.mine(s.gen))
+}
+
+// Writable takes the lock for keeping pictures, and reports whether
+// this program may keep them now.
+func (s *Store) Writable() bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.writable()
 }
 
 func (s *Store) packPath(i int) string {
@@ -172,9 +234,15 @@ func (s *Store) openIndex() error {
 // loadRecent reads the entries added since the last compaction, keeping
 // only those whose picture was fully written (a drive pulled out in the
 // middle of a write loses at most that picture).
-func (s *Store) loadRecent() error {
-	f, err := drivefile.OpenFile(s.recentPath(), os.O_RDWR|os.O_CREATE, 0o644)
-	if err != nil {
+func (s *Store) loadRecent(write bool) error {
+	flag := os.O_RDWR
+	if write {
+		flag |= os.O_CREATE
+	}
+	f, err := drivefile.OpenFile(s.recentPath(), flag, 0o644)
+	if os.IsNotExist(err) && !write {
+		return nil // nothing kept since the index was merged
+	} else if err != nil {
 		return err
 	}
 	s.log = f
@@ -212,7 +280,7 @@ func (s *Store) loadRecent() error {
 		s.recent[e.key] = e.loc
 		good = i + entrySize
 	}
-	if good != len(b) {
+	if good != len(b) && write { // (another program may be writing the rest)
 		f.Truncate(int64(good))
 	}
 	s.logLen = int64(good)
@@ -295,8 +363,11 @@ func (s *Store) Put(name string, data []byte) error {
 	key := Key(name)
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	if s.log == nil {
+	if s.closed {
 		return errors.New("pictures: store closed")
+	}
+	if !s.writable() {
+		return ErrOtherWriter
 	}
 	old, had := s.lookup(key)
 	if had && (old.length() > 0 || data == nil) {
@@ -375,7 +446,7 @@ func (s *Store) Sync() error {
 	if s.log != nil {
 		s.log.Sync()
 	}
-	if len(s.recent) >= 50_000 {
+	if len(s.recent) >= 50_000 && s.mine() {
 		return s.compact()
 	}
 	return nil
@@ -385,6 +456,9 @@ func (s *Store) Sync() error {
 func (s *Store) Compact() error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	if !s.mine() {
+		return nil // the program keeping pictures merges them
+	}
 	return s.compact()
 }
 
@@ -472,11 +546,21 @@ func (s *Store) compact() error {
 	return s.openIndex()
 }
 
-// Close compacts and closes the store.
+// Close compacts (when this program writes it) and closes the store.
 func (s *Store) Close() error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	err := s.compact()
+	var err error
+	if s.mine() {
+		err = s.compact()
+	}
+	s.closed = true
+	s.shut()
+	return err
+}
+
+// shut closes the store's files; s.mu is held.
+func (s *Store) shut() {
 	for _, f := range s.packs {
 		f.Close()
 	}
@@ -489,5 +573,4 @@ func (s *Store) Close() error {
 		s.log.Close()
 		s.log = nil
 	}
-	return err
 }

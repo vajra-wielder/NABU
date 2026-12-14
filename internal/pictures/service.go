@@ -27,6 +27,7 @@ type Service struct {
 	failed   map[string]time.Time // picture → do not try again before
 	lastView time.Time
 	closed   bool // after Close no store is opened again
+	lock     *Lock
 }
 
 var errClosed = errors.New("pictures: closed")
@@ -54,7 +55,10 @@ func (s *Service) Store(db string, create bool) (*Store, error) {
 	if !create && !HasStore(dir) {
 		return nil, nil
 	}
-	st, err := Open(dir)
+	if s.lock == nil {
+		s.lock = NewLock(s.Dir)
+	}
+	st, err := open(dir, s.lock)
 	if err != nil {
 		return nil, err
 	}
@@ -242,5 +246,8 @@ func (s *Service) Close() {
 	for db, st := range s.stores {
 		st.Close()
 		delete(s.stores, db)
+	}
+	if s.lock != nil {
+		s.lock.Release()
 	}
 }

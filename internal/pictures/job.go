@@ -130,15 +130,14 @@ func (s Stores) Has(name string) bool {
 	return s.Wiki.Has(name) || (s.Shared != nil && s.Shared.Has(name))
 }
 
-func (s Stores) put(info Info, data []byte) {
+func (s Stores) put(info Info, data []byte) error {
 	if data != nil {
 		data = Shrink(data)
 	}
 	if data != nil && info.Shared && s.Shared != nil {
-		s.Shared.Put(info.Name, data)
-		return
+		return s.Shared.Put(info.Name, data)
 	}
-	s.Wiki.Put(info.Name, data)
+	return s.Wiki.Put(info.Name, data)
 }
 
 // Sync flushes both stores.
@@ -379,7 +378,9 @@ func fetchAll(ctx context.Context, list []string, st Stores, f *Fetcher, host st
 			info, ok := infos[Normalize(name)]
 			switch {
 			case !ok, info.Missing, info.Skip:
-				st.Wiki.Put(name, nil)
+				if err := st.Wiki.Put(name, nil); errors.Is(err, ErrOtherWriter) {
+					return err
+				}
 				j.Missing++
 			default:
 				info.Name = name
@@ -406,6 +407,7 @@ func downloadAll(ctx context.Context, todo []Info, st Stores, f *Fetcher, busy B
 		next++
 		return todo[next-1], true
 	}
+	var other error // another NABU program took over keeping pictures
 	var wg sync.WaitGroup
 	for w := 0; w < maxDownloads; w++ {
 		wg.Add(1)
@@ -422,6 +424,12 @@ func downloadAll(ctx context.Context, todo []Info, st Stores, f *Fetcher, busy B
 						return
 					}
 				}
+				mu.Lock()
+				stopped := other != nil
+				mu.Unlock()
+				if stopped {
+					return
+				}
 				info, ok := take()
 				if !ok {
 					return
@@ -431,13 +439,19 @@ func downloadAll(ctx context.Context, todo []Info, st Stores, f *Fetcher, busy B
 					switch {
 					case err == nil:
 						mu.Lock()
-						st.put(info, data)
-						fetched++
+						if err := st.put(info, data); errors.Is(err, ErrOtherWriter) {
+							other = err
+						} else {
+							fetched++
+						}
 						mu.Unlock()
 					case errors.Is(err, ErrNotFound), errors.Is(err, ErrSkipped):
 						mu.Lock()
-						st.Wiki.Put(info.Name, nil)
-						missing++
+						if err := st.Wiki.Put(info.Name, nil); errors.Is(err, ErrOtherWriter) {
+							other = err
+						} else {
+							missing++
+						}
 						mu.Unlock()
 					case ctx.Err() != nil:
 						return
@@ -462,6 +476,9 @@ func downloadAll(ctx context.Context, todo []Info, st Stores, f *Fetcher, busy B
 	wg.Wait()
 	j.Fetched += fetched // only now, so progress reports never race with the workers
 	j.Missing += missing
+	if other != nil {
+		return other
+	}
 	return ctx.Err()
 }
 

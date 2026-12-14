@@ -384,6 +384,8 @@ func (l *Library) runPictures(ctx context.Context, db string) error {
 				why = "waiting: NABU is set to stay offline"
 			case l.onBattery != nil && l.onBattery():
 				why = "waiting: the computer is on its battery; this carries on when it is plugged in"
+			case !st.Wiki.Writable():
+				why = "waiting: another NABU program on this computer is keeping pictures; this carries on when it stops"
 			}
 			if why == "" {
 				break
@@ -433,6 +435,13 @@ func (l *Library) runPictures(ctx context.Context, db string) error {
 				continue
 			}
 		default:
+		}
+		if errors.Is(err, pictures.ErrOtherWriter) && ctx.Err() == nil {
+			// Another NABU program took over: wait for it above.
+			if saved, err := pictures.LoadJob(dir); err == nil {
+				j = saved
+			}
+			continue
 		}
 		if err != nil && !errors.Is(err, context.Canceled) && !errors.Is(err, pictures.ErrFull) {
 			return fmt.Errorf("pictures: %w", err)

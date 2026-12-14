@@ -63,6 +63,24 @@ func TestFault(t *testing.T) {
 	if Fault(bb.Bytes()) != "" || Fault(lost) != "zeros inside (a lost write)" {
 		t.Errorf("lost write: %q (the whole one: %q)", Fault(lost), Fault(bb.Bytes()))
 	}
+	// A PNG stored without compression holds long runs of zeros: its
+	// checksums show it is whole; a lost write in it they show too.
+	flat := image.NewGray(image.Rect(0, 0, 200, 100))
+	var fb bytes.Buffer
+	(&png.Encoder{CompressionLevel: png.NoCompression}).Encode(&fb, flat)
+	if f := Fault(fb.Bytes()); f != "" {
+		t.Errorf("uncompressed PNG: %s", f)
+	}
+	hole := append([]byte(nil), fb.Bytes()...)
+	for i := 0; i < 4096; i++ {
+		hole[1000+i] ^= 0x55
+	}
+	for i := 6000; i < 6000+4096; i++ {
+		hole[i] = 0
+	}
+	if f := Fault(hole); f != "zeros inside (a lost write)" {
+		t.Errorf("PNG with a lost write: %q", f)
+	}
 	if Fault(make([]byte, 5000)) != "zeros, not a picture" {
 		t.Error("zeros seen as something else")
 	}

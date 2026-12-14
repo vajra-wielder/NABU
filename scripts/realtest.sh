@@ -31,13 +31,14 @@ if [ $# -gt 0 ] && [ -d "$1" ]; then NABU_DRIVE=$1; shift; fi
 if [ -z "${NABU_DRIVE:-}" ]; then # a test folder beside the source code (NABU-test)
 	for d in "$(dirname "$ROOT")"/*/; do
 		n=$(basename "$d")
-		if [ "${d%/}" != "$ROOT" ] && echo "$n" | grep -qiE '^nabu[ _-]*test'; then NABU_DRIVE=${d%/}; break; fi
+		# with dumps: not the copy the copy step makes beside it (NABU-test-copy)
+		if [ "${d%/}" != "$ROOT" ] && [ -d "$d/wikipedia" ] && echo "$n" | grep -qiE '^nabu[ _-]*test'; then NABU_DRIVE=${d%/}; break; fi
 	done
 fi
 if [ -z "${NABU_DRIVE:-}" ]; then
 	for d in "$ROOT"/*/; do
 		n=$(basename "$d")
-		if echo "$n" | grep -qiE '^nabu[ _-]*test'; then NABU_DRIVE=${d%/}; break; fi
+		if [ -d "$d/wikipedia" ] && echo "$n" | grep -qiE '^nabu[ _-]*test'; then NABU_DRIVE=${d%/}; break; fi
 	done
 fi
 [ -n "${NABU_DRIVE:-}" ] || { echo "No NABU folder: give it as the first argument, or set NABU_DRIVE."; exit 2; }

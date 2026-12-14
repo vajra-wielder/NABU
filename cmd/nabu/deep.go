@@ -663,7 +663,7 @@ func checkPictures(dir string, want map[string]bool, stop <-chan struct{}) error
 		if !pictures.HasStore(sub) {
 			continue
 		}
-		st, err := pictures.Open(sub)
+		st, err := pictures.OpenReadOnly(sub) // NABU may be keeping pictures meanwhile
 		if err != nil {
 			fmt.Printf("pictures/%s: could not be opened: %v\n", e.Name(), err)
 			continue

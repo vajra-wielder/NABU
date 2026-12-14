@@ -94,6 +94,13 @@ func Fault(data []byte) string {
 		return "not a picture of a known kind"
 	}
 	if zeroRun(data) >= lostWrite {
+		// A PNG may hold long runs of zeros (stored without compression);
+		// unlike other kinds it carries checksums, which settle it.
+		if data[0] == 0x89 {
+			if _, err := png.Decode(bytes.NewReader(data)); err == nil {
+				return ""
+			}
+		}
 		return "zeros inside (a lost write)"
 	}
 	return ""
@@ -248,8 +255,11 @@ func (s *Store) entries() ([]entry, []*drivefile.File, error) {
 func (s *Store) Forget(keys []uint64) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	if s.log == nil {
+	if s.closed {
 		return errors.New("pictures: store closed")
+	}
+	if !s.writable() {
+		return ErrOtherWriter
 	}
 	for _, k := range keys {
 		e, ok := s.lookup(k)
@@ -271,21 +281,10 @@ func (s *Store) Forget(keys []uint64) error {
 	return s.log.Sync()
 }
 
-// Release closes the store's files without merging its index: for a
-// look from another program while NABU may be keeping pictures.
+// Release closes the store's files without merging its index.
 func (s *Store) Release() {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	for _, f := range s.packs {
-		f.Close()
-	}
-	s.packs = nil
-	if s.index != nil {
-		s.index.Close()
-		s.index = nil
-	}
-	if s.log != nil {
-		s.log.Close()
-		s.log = nil
-	}
+	s.closed = true
+	s.shut()
 }
