@@ -122,6 +122,10 @@ func normName(n string) string {
 	return strings.TrimSpace(n)
 }
 
+// maxPositional is the most positional parameters a call is given room
+// for; real templates use a few dozen at most.
+const maxPositional = 1000
+
 func (r *renderer) callTemplate(inner string, block bool) string {
 	parts := splitTop(inner, '|')
 	nameRaw := strings.TrimSpace(parts[0])
@@ -144,7 +148,10 @@ func (r *renderer) callTemplate(inner string, block bool) string {
 				c.keys = append(c.keys, key)
 			}
 			c.named[key] = strings.TrimSpace(p[k+1:])
-			if n, err := strconv.Atoi(key); err == nil && n >= 1 {
+			// |2=x is the second positional parameter. Not past maxPositional:
+			// a page with |47732840880=… (vandalism on Simple English's "B")
+			// would have NABU make room for 47 billion of them.
+			if n, err := strconv.Atoi(key); err == nil && n >= 1 && n <= maxPositional {
 				for len(c.pos) < n {
 					c.pos = append(c.pos, "")
 				}

@@ -229,3 +229,12 @@ func TestChemboxFields(t *testing.T) {
 		t.Error("a real field was dropped")
 	}
 }
+
+// A numbered parameter far past any real one (vandalism on Simple
+// English's "B") is not given room: it made NABU run out of memory.
+func TestHugeParameterNumber(t *testing.T) {
+	out := render(t, "{{A-Z|D7z865rckxvi=Aafzzh|47732840880=Hkruwic7z\nFhidhh}}\n'''B''' is a letter. {{x|2=second|999999999999=y}}")
+	if !strings.Contains(out.HTML, "is a letter") {
+		t.Fatalf("page not shown: %s", out.HTML)
+	}
+}
