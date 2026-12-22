@@ -757,7 +757,7 @@ func writeDict(iw *indexWriter, dict []dictEntry) (dictOff, dirOff int64) {
 			prev = ""
 			iw.uv(e.off)
 		}
-		shared := commonPrefix(prev, e.term)
+		shared := dump.CommonPrefix(prev, e.term)
 		iw.uv(uint64(shared))
 		iw.uv(uint64(len(e.term) - shared))
 		iw.write([]byte(e.term[shared:]))
@@ -860,21 +860,6 @@ func lenByte(words uint32) byte {
 }
 
 func byteLen(b byte) float64 { return math.Exp2(float64(b)/8) - 1 }
-
-func commonPrefix(a, b string) int {
-	n := len(a)
-	if len(b) < n {
-		n = len(b)
-	}
-	if n > 255 {
-		n = 255
-	}
-	i := 0
-	for i < n && a[i] == b[i] {
-		i++
-	}
-	return i
-}
 
 // friendly says "the drive is full" for a write that ran out of room
 // (or found its file closed).

@@ -95,20 +95,27 @@ func appendList(out []byte, ps []posting) []byte {
 	return w.flush(out)
 }
 
+// readShort decodes a list written one article after another, each as the step
+// from the one before it and how often the word is in it.
+func readShort(buf []byte, out []posting) ([]posting, bool) {
+	var doc uint32
+	for i := 0; i < len(buf); {
+		v, n := binary.Uvarint(buf[i:])
+		if n <= 0 {
+			return nil, false
+		}
+		i += n
+		doc += uint32(v >> 2)
+		out = append(out, posting{doc, bucketTF[v&3]})
+	}
+	return out, true
+}
+
 // readList decodes a list of df articles written by appendList.
 func readList(buf []byte, df uint32, out []posting) ([]posting, bool) {
 	if df < shortList {
-		var doc uint32
-		for i := 0; i < len(buf); {
-			v, n := binary.Uvarint(buf[i:])
-			if n <= 0 {
-				return nil, false
-			}
-			i += n
-			doc += uint32(v >> 2)
-			out = append(out, posting{doc, bucketTF[v&3]})
-		}
-		return out, uint32(len(out)) == df
+		out, ok := readShort(buf, out)
+		return out, ok && uint32(len(out)) == df
 	}
 	if len(buf) == 0 {
 		return nil, false

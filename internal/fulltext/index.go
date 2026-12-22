@@ -283,23 +283,14 @@ func (ix *Index) postings(row dictRow) ([]posting, error) {
 	if _, err := ix.f.ReadAt(buf, int64(row.off)); err != nil {
 		return nil, err
 	}
-	out := make([]posting, 0, row.df)
+	out, ok := make([]posting, 0, row.df), false
 	if ix.Meta.Version >= 3 {
-		out, ok := readList(buf, row.df, out)
-		if !ok {
-			return nil, ErrStale
-		}
-		return out, nil
+		out, ok = readList(buf, row.df, out)
+	} else {
+		out, ok = readShort(buf, out) // how every list was written before
 	}
-	var doc uint32
-	for i := 0; i < len(buf); {
-		v, n := binary.Uvarint(buf[i:])
-		if n <= 0 {
-			return nil, ErrStale
-		}
-		i += n
-		doc += uint32(v >> 2)
-		out = append(out, posting{doc, bucketTF[v&3]})
+	if !ok {
+		return nil, ErrStale
 	}
 	return out, nil
 }

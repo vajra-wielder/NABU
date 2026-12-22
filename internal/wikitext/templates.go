@@ -96,13 +96,17 @@ func (r *renderer) expand(s string) string {
 }
 
 // matchBraces finds the "}}" closing the "{{" at i.
-func matchBraces(s string, i int) int {
+func matchBraces(s string, i int) int { return matchPair(s, i, '{', '}') }
+
+// matchPair finds the doubled closing letter that ends what the doubled
+// opening one at i begins, with any others between: -1 when nothing does.
+func matchPair(s string, i int, opens, closes byte) int {
 	depth := 0
 	for j := i; j < len(s)-1; j++ {
-		if s[j] == '{' && s[j+1] == '{' {
+		if s[j] == opens && s[j+1] == opens {
 			depth++
 			j++
-		} else if s[j] == '}' && s[j+1] == '}' {
+		} else if s[j] == closes && s[j+1] == closes {
 			depth--
 			if depth == 0 {
 				return j

@@ -448,7 +448,7 @@ func (b *builder) write(path string, meta *Meta) error {
 			dirTitles = append(dirTitles, r.title)
 			prev = ""
 		}
-		shared := commonPrefix(prev, r.title)
+		shared := CommonPrefix(prev, r.title)
 		uv(uint64(shared))
 		uv(uint64(len(r.title) - shared))
 		write([]byte(r.title[shared:]))
@@ -499,7 +499,9 @@ func (b *builder) write(path string, meta *Meta) error {
 	return f.Sync()
 }
 
-func commonPrefix(a, b string) int {
+// CommonPrefix is how many bytes a and b begin alike, at most 255: the
+// indexes write it in one byte.
+func CommonPrefix(a, b string) int {
 	n := len(a)
 	if len(b) < n {
 		n = len(b)

@@ -377,22 +377,7 @@ func (r *renderer) multilineFiles(s string) string {
 }
 
 // matchBracketsML is matchBrackets allowing newlines anywhere.
-func matchBracketsML(s string, i int) int {
-	depth := 0
-	for j := i; j < len(s)-1; j++ {
-		if s[j] == '[' && s[j+1] == '[' {
-			depth++
-			j++
-		} else if s[j] == ']' && s[j+1] == ']' {
-			depth--
-			if depth == 0 {
-				return j
-			}
-			j++
-		}
-	}
-	return -1
-}
+func matchBracketsML(s string, i int) int { return matchPair(s, i, '[', ']') }
 
 // isBlockOnly: the line holds nothing but block placeholders.
 func isBlockOnly(s string) bool {
