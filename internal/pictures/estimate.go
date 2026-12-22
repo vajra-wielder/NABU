@@ -31,8 +31,9 @@ var surveys = map[string]Survey{
 var defaultSurvey = Survey{LeadShare: 0.45, PerArticle: 1.05, LeadBytes: 24800, OtherBytes: 31000, SharedShare: 0.07, OwnShare: 0.06, AlsoEnglish: 0.6}
 
 // PerHour is how many pictures NABU keeps in an hour within Wikimedia's
-// limits on an ordinary connection (2 at a time).
-const PerHour = 20000
+// limits: 2 at a time, and Wikimedia takes about 0.9 s to send each
+// (measured on English, Dec 2026), whatever the connection's speed.
+const PerHour = 9000
 
 // Size is an estimate for a choice of pictures.
 type Size struct {

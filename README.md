@@ -150,9 +150,10 @@ sees (discussions, templates, drafts), so English takes about 22 GB.
 - The picture limit is set on the Updates page. When it is reached, the longest
   articles are the ones that have their pictures.
 - `nabu plan` prints this for any drive size and second language.
-- Fetching pictures follows Wikimedia's rules for programs. A small language takes an
-  evening, and English's main pictures about a week of the computer being on. Any
-  computer can carry on where another stopped.
+- Fetching pictures follows Wikimedia's rules for programs: 2 at a time, about 9,000
+  an hour. A small language takes about a day, and English's main pictures about two
+  weeks of the computer being on. Essentials and the longest articles get theirs
+  first. Any computer can carry on where another stopped.
 
 Every part of NABU is its own folder, and each has an `ABOUT THIS FOLDER.txt`. Only a
 Wikipedia and the programs are needed; leave out anything else to make a smaller copy.
