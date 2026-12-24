@@ -98,6 +98,7 @@ type PicStatus struct {
 	Shared   int // pictures from Commons, shared by every language
 	SBytes   int64
 	ETA      time.Duration
+	Want     int64 // pictures expected in all (an estimate), 0 if not known
 	PerHour  int   // pictures an hour, over the last half hour of running
 	English  bool  // shows English's pictures and keeps none of its own
 	Used     int64 // room all pictures take
@@ -153,33 +154,54 @@ func (l *Library) PictureStatus(db string) PicStatus {
 				s.State = PicPaused
 			}
 		}
+		if b := l.newest(db); b != nil {
+			lead, all := pictures.Estimate(db, b.Status().Articles, s.English)
+			s.Want = lead.Pictures
+			if j.Mode == pictures.All {
+				s.Want = all.Pictures
+			}
+		}
 		// Time left: the pictures still to come (the estimate for this
 		// wiki, up to the room set aside) at the pace so far. None while
 		// it waits (offline, say): it would mean nothing.
-		if s.PerHour > 0 && s.Waiting == "" && !j.Done {
-			if b := l.newest(db); b != nil {
-				lead, all := pictures.Estimate(db, b.Status().Articles, s.English)
-				want := lead
-				if j.Mode == pictures.All {
-					want = all
-				}
-				have := int64(s.Pictures + s.Shared)
-				left := want.Pictures - have
-				if s.Limit > 0 && have > 0 {
-					per := (s.Bytes + s.SBytes) / have
-					if per > 0 {
-						if room := (s.Limit - s.Used) / per; room < left {
-							left = room
-						}
+		if s.PerHour > 0 && s.Waiting == "" && !j.Done && s.Want > 0 {
+			have := int64(s.Pictures + s.Shared)
+			left := s.Want - have
+			if s.Limit > 0 && have > 0 {
+				per := (s.Bytes + s.SBytes) / have
+				if per > 0 {
+					if room := (s.Limit - s.Used) / per; room < left {
+						left = room
 					}
 				}
-				if left > 0 {
-					s.ETA = time.Duration(float64(left) / float64(s.PerHour) * float64(time.Hour))
-				}
+			}
+			if left > 0 {
+				s.ETA = time.Duration(float64(left) / float64(s.PerHour) * float64(time.Hour))
 			}
 		}
 	}
 	return s
+}
+
+// Percent is how far the download is, in pictures kept of those
+// expected. The passes over the dump (Done of Total) are no guide to
+// that: the first, over long articles, is over quickly with few
+// pictures. A wiki that shows English's pictures shares a store with
+// English, so it goes by the passes; so does one with no estimate yet.
+func (s PicStatus) Percent() float64 {
+	switch {
+	case s.State == PicDone:
+		return 100
+	case s.Want > 0 && !s.English:
+		pct := 100 * float64(s.Pictures+s.Shared) / float64(s.Want)
+		if pct > 99.9 {
+			pct = 99.9 // the estimate is a survey's; done says done
+		}
+		return pct
+	case s.Total > 0:
+		return 100 * float64(s.Done) / float64(s.Total)
+	}
+	return 0
 }
 
 // EnglishDB is English Wikipedia (a variable so tests can stand in for it).

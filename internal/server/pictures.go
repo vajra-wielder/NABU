@@ -98,8 +98,8 @@ func picLine(p library.PicStatus) string {
 		what = "every picture"
 	}
 	pct := ""
-	if p.Total > 0 {
-		pct = strconv.FormatFloat(100*float64(p.Done)/float64(p.Total), 'f', 1, 64) + "%"
+	if p.Total > 0 || p.Want > 0 {
+		pct = strconv.FormatFloat(p.Percent(), 'f', 1, 64) + "% of the pictures"
 	}
 	switch p.State {
 	case library.PicQueued:

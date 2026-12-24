@@ -63,7 +63,7 @@ func runFirst(ctx context.Context, j *Job, rd *dump.Reader, st Stores, f *Fetche
 		if full != nil && full() {
 			return ErrFull
 		}
-		err := fetchAll(ctx, names, st, f, host, busy, func(w string) { report(Progress{Job: *j, Waiting: w}) }, j)
+		err := fetchAll(ctx, names, st, f, host, busy, report, j)
 		names = names[:0]
 		save()
 		return err

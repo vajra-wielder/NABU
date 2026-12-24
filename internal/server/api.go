@@ -353,7 +353,7 @@ func (s *Server) status() apiStatus {
 			}
 			seen[b.Files.DB] = true
 			p := s.Lib.PictureStatus(b.Files.DB)
-			st.Pictures = append(st.Pictures, picStatus{Wiki: b.Files.DB, State: p.State, Line: picLine(p), Done: p.Done, Total: p.Total})
+			st.Pictures = append(st.Pictures, picStatus{Wiki: b.Files.DB, State: p.State, Line: picLine(p), Done: int(p.Percent() * 10), Total: 1000})
 		}
 	}
 	return st

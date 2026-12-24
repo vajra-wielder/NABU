@@ -322,12 +322,12 @@ func cmdPictures(args []string) error {
 		case <-tick.C:
 		}
 		st := lib.PictureStatus(db)
-		pct := 0.0
-		if st.Total > 0 {
-			pct = 100 * float64(st.Done) / float64(st.Total)
-		}
+		pct := st.Percent()
 		// Most pictures are Commons ones, kept in the shared store.
 		line := fmt.Sprintf("\r  %5.1f%%  %d pictures, %s", pct, st.Pictures+st.Shared, update.HumanBytes(st.Bytes+st.SBytes))
+		if st.Want > 0 && !st.English {
+			line = fmt.Sprintf("\r  %5.1f%%  %d of about %d pictures, %s", pct, st.Pictures+st.Shared, st.Want, update.HumanBytes(st.Bytes+st.SBytes))
+		}
 		if passes := len(pictures.Tiers); st.Total > 0 && st.Done < st.Total {
 			per := st.Total / passes // bundles in the dump
 			line += fmt.Sprintf(" · pass %d of %d, bundle %d of %d", st.Done/per+1, passes, st.Done%per, per)

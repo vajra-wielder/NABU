@@ -39,3 +39,24 @@ func TestPaceIsRecent(t *testing.T) {
 		t.Fatalf("a new job kept %d old samples", len(ps.pace)-1)
 	}
 }
+
+// The percentage counts pictures, not the passes over the dump: 844,282
+// of about 3.2 million is 26%, though the passes are at 40%.
+func TestPercentCountsPictures(t *testing.T) {
+	s := PicStatus{State: PicRunning, Done: 1218, Total: 3000, Pictures: 44282, Shared: 800000, Want: 3200000}
+	if got := s.Percent(); got < 26 || got > 27 {
+		t.Fatalf("%.1f%%, want 26.4%%", got)
+	}
+	s.Want = 0 // no estimate: the passes
+	if got := s.Percent(); got < 40 || got > 41 {
+		t.Fatalf("%.1f%% with no estimate, want 40.6%%", got)
+	}
+	s.Want, s.Pictures = 3200000, 3000000 // more than the survey said
+	if got := s.Percent(); got >= 100 {
+		t.Fatalf("%.1f%% before it is done", got)
+	}
+	s.State = PicDone
+	if got := s.Percent(); got != 100 {
+		t.Fatalf("%.1f%% when done", got)
+	}
+}

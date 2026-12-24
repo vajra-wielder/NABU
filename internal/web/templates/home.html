@@ -53,7 +53,7 @@
     {{if .PicLine}}
     <div class="small picline" data-pics="{{.Files.DB}}" data-pics-state="{{.Pics.State}}">
       <p><span data-pics-line>{{.PicLine}}</span>
-      {{if or (eq .Pics.State "running") (eq .Pics.State "queued")}}<span class="progress" style="display:block"><span data-pics-bar style="display:block;height:100%;width:{{pct (int64 .Pics.Done) (int64 .Pics.Total)}}%;background:linear-gradient(90deg,var(--lapis),var(--clay))"></span></span>{{end}}</p>
+      {{if or (eq .Pics.State "running") (eq .Pics.State "queued")}}<span class="progress" style="display:block"><span data-pics-bar style="display:block;height:100%;width:{{printf "%.1f" .Pics.Percent}}%;background:linear-gradient(90deg,var(--lapis),var(--clay))"></span></span>{{end}}</p>
       {{if $.Local}}<p class="picbtns">
       {{if or (eq .Pics.State "running") (eq .Pics.State "queued")}}
         <a href="#" data-action="pictures-pause" data-wiki="{{.Files.DB}}">Pause</a>

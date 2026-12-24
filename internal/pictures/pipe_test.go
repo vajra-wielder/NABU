@@ -1,0 +1,113 @@
+package pictures
+
+import (
+	"context"
+	"fmt"
+	"net/http"
+	"net/http/httptest"
+	"path/filepath"
+	"strings"
+	"sync"
+	"testing"
+	"time"
+)
+
+// Both download slots stay busy from one batch to the next: the next
+// batch is looked up while this one downloads, and no slot waits for the
+// rest of its batch. Never more than 2 downloads at a time, nor more than
+// one lookup.
+func TestPipeLeavesNoGaps(t *testing.T) {
+	const pics, took = 150, 30 * time.Millisecond
+	var mu sync.Mutex
+	inFlight, most, lookupsDuring, lookups, apiAtOnce := 0, 0, 0, 0, 0
+	var srv *httptest.Server
+	srv = httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/w/api.php" {
+			mu.Lock()
+			lookups++
+			apiAtOnce++
+			if apiAtOnce > 1 {
+				t.Error("two lookups at once")
+			}
+			if inFlight > 0 {
+				lookupsDuring++
+			}
+			mu.Unlock()
+			var pages []string
+			for _, title := range strings.Split(r.URL.Query().Get("titles"), "|") {
+				pages = append(pages, fmt.Sprintf(`{"title":%q,"imageinfo":[{"mime":"image/jpeg","thumburl":"%s/thumb/%s"}]}`,
+					title, srv.URL, strings.TrimPrefix(title, "File:")))
+			}
+			time.Sleep(took)
+			w.Write([]byte(`{"query":{"pages":[` + strings.Join(pages, ",") + `]}}`))
+			mu.Lock()
+			apiAtOnce--
+			mu.Unlock()
+			return
+		}
+		mu.Lock()
+		inFlight++
+		if inFlight > most {
+			most = inFlight
+		}
+		mu.Unlock()
+		time.Sleep(took)
+		w.Write([]byte("picture " + r.URL.Path))
+		mu.Lock()
+		inFlight--
+		mu.Unlock()
+	}))
+	defer srv.Close()
+
+	dir := t.TempDir()
+	st, _ := Open(filepath.Join(dir, "testwiki"))
+	defer st.Close()
+	var names []string
+	for i := 0; i < pics; i++ {
+		names = append(names, fmt.Sprintf("P%d.jpg", i))
+	}
+	j := &Job{}
+	start := time.Now()
+	if err := fetchAll(context.Background(), names, Stores{Wiki: st}, NewFetcher(srv.Client(), "NABU/test"),
+		strings.TrimPrefix(srv.URL, "https://"), nil, nil, j); err != nil {
+		t.Fatal(err)
+	}
+	spent := time.Since(start)
+	if j.Fetched != pics || st.Stats().Pictures != pics {
+		t.Fatalf("kept %d (store %d) of %d", j.Fetched, st.Stats().Pictures, pics)
+	}
+	if most > maxDownloads {
+		t.Fatalf("%d downloads at once", most)
+	}
+	if lookups != 3 || lookupsDuring < 2 {
+		t.Fatalf("%d lookups, %d of them while downloading; want the 2nd and 3rd during downloads", lookups, lookupsDuring)
+	}
+	t.Logf("%d pictures in %v (%v each, 2 at a time)", pics, spent.Round(time.Millisecond), took)
+}
+
+// A stopped pipe keeps nothing more and says why it stopped.
+func TestPipeStops(t *testing.T) {
+	srv := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		time.Sleep(20 * time.Millisecond)
+		w.Write([]byte(`{"query":{"pages":[]}}`))
+	}))
+	defer srv.Close()
+	st, _ := Open(filepath.Join(t.TempDir(), "testwiki"))
+	defer st.Close()
+	ctx, cancel := context.WithCancel(context.Background())
+	marks := []int{}
+	p := newPipe(ctx, &Job{}, Stores{Wiki: st}, NewFetcher(srv.Client(), "NABU/test"),
+		strings.TrimPrefix(srv.URL, "https://"), nil, nil, func(m int) { marks = append(marks, m) })
+	p.submit([]string{"A.jpg"}, 1)
+	p.submit(nil, 2)
+	cancel()
+	p.stop()
+	if err := p.finish(); err == nil {
+		t.Fatal("no error from a stopped pipe")
+	}
+	for i, m := range marks {
+		if m != i+1 {
+			t.Fatalf("marks out of order: %v", marks)
+		}
+	}
+}

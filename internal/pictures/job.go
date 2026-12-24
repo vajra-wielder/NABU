@@ -11,7 +11,6 @@ import (
 	"path/filepath"
 	"regexp"
 	"runtime"
-	"strings"
 	"sync"
 	"time"
 
@@ -267,6 +266,7 @@ func runPass(ctx context.Context, j *Job, rd *dump.Reader, st Stores, f *Fetcher
 	// two, and one API request each made English take weeks. A stream
 	// counts as done (j.Stream) only once its pictures are kept, so a job
 	// stopped midway goes on from the right place.
+	p := newPipe(ctx, j, st, f, host, busy, report, func(mark int) { j.Stream = mark })
 	pending := map[int]names{}
 	lastSave := time.Now()
 	next := j.Stream // the next stream to take from the workers
@@ -276,39 +276,52 @@ func runPass(ctx context.Context, j *Job, rd *dump.Reader, st Stores, f *Fetcher
 	}
 	var buf []queued
 	inBuf := map[string]bool{}
-	// flush asks about whole batches (all that is left at the end of a
-	// pass) and moves j.Stream up to the first stream still waiting.
+	// flush hands whole batches to the pipe (all that is left at the end
+	// of a pass). Once they are kept, j.Stream moves up to the first
+	// stream still waiting.
 	flush := func(final bool) error {
 		n := len(buf)
 		if !final {
 			n -= n % apiBatch
 		}
-		if n > 0 {
-			if full != nil && full() {
-				return ErrFull
+		if n > 0 && full != nil && full() {
+			return ErrFull
+		}
+		for len(buf) > 0 && n > 0 {
+			m := n
+			if m > apiBatch {
+				m = apiBatch
 			}
-			list := make([]string, n)
-			for i, q := range buf[:n] {
+			list := make([]string, m)
+			for i, q := range buf[:m] {
 				list[i] = q.name
 				delete(inBuf, q.name)
 			}
-			if err := fetchAll(ctx, list, st, f, host, busy, func(w string) {
-				report(Progress{Job: *j, Waiting: w})
-			}, j); err != nil {
+			buf, n = buf[m:], n-m
+			mark := next
+			if len(buf) > 0 {
+				mark = buf[0].stream
+			}
+			if err := p.submit(list, mark); err != nil {
 				return err
 			}
-			buf = append([]queued(nil), buf[n:]...)
 		}
-		j.Stream = next
+		buf = append([]queued(nil), buf...)
+		mark := next
 		if len(buf) > 0 {
-			j.Stream = buf[0].stream
+			mark = buf[0].stream
 		}
-		j.Seconds = elapsed()
-		report(Progress{Job: *j})
-		if time.Since(lastSave) > 20*time.Second {
-			save()
-			lastSave = time.Now()
+		if err := p.submit(nil, mark); err != nil {
+			return err
 		}
+		p.locked(func() {
+			j.Seconds = elapsed()
+			report(Progress{Job: *j})
+			if time.Since(lastSave) > 20*time.Second {
+				save()
+				lastSave = time.Now()
+			}
+		})
 		return nil
 	}
 	for r := range results {
@@ -320,12 +333,14 @@ func runPass(ctx context.Context, j *Job, rd *dump.Reader, st Stores, f *Fetcher
 			}
 			delete(pending, next)
 			if r.err != nil {
+				p.stop()
 				save()
 				return r.err
 			}
 			for _, n := range r.names {
-				// Workers run ahead: a name may have been kept since.
-				if !inBuf[n] && !st.Has(n) {
+				// Workers run ahead: a name may have been kept since, or
+				// be on its way.
+				if !inBuf[n] && !st.Has(n) && !p.flying(n) {
 					inBuf[n] = true
 					buf = append(buf, queued{n, next})
 				}
@@ -333,6 +348,7 @@ func runPass(ctx context.Context, j *Job, rd *dump.Reader, st Stores, f *Fetcher
 			next++
 			if len(buf) == 0 || len(buf) >= apiBatch {
 				if err := flush(false); err != nil {
+					p.stop()
 					save()
 					return err
 				}
@@ -340,146 +356,20 @@ func runPass(ctx context.Context, j *Job, rd *dump.Reader, st Stores, f *Fetcher
 		}
 	}
 	if ctx.Err() != nil {
+		p.stop()
 		save()
 		return ctx.Err()
 	}
 	if err := flush(true); err != nil {
+		p.stop()
+		save()
+		return err
+	}
+	if err := p.finish(); err != nil {
 		save()
 		return err
 	}
 	return nil
-}
-
-// fetchAll keeps the given pictures, waiting out network trouble.
-func fetchAll(ctx context.Context, list []string, st Stores, f *Fetcher, host string, busy Busy, waiting func(string), j *Job) error {
-	for len(list) > 0 {
-		n := len(list)
-		if n > apiBatch {
-			n = apiBatch
-		}
-		batch := list[:n]
-		var infos map[string]Info
-		for wait := 30 * time.Second; ; wait = minDur(wait*2, 10*time.Minute) {
-			var err error
-			infos, err = f.Resolve(ctx, host, batch)
-			if err == nil {
-				break
-			}
-			if ctx.Err() != nil {
-				return ctx.Err()
-			}
-			waiting("no connection to Wikimedia; trying again")
-			if !sleepOffline(ctx, f, wait) {
-				return ctx.Err()
-			}
-		}
-		var todo []Info
-		for _, name := range batch {
-			info, ok := infos[Normalize(name)]
-			switch {
-			case !ok, info.Missing, info.Skip:
-				if err := st.Wiki.Put(name, nil); errors.Is(err, ErrOtherWriter) {
-					return err
-				}
-				j.Missing++
-			default:
-				info.Name = name
-				todo = append(todo, info)
-			}
-		}
-		if err := downloadAll(ctx, todo, st, f, busy, waiting, j); err != nil {
-			return err
-		}
-		list = list[n:]
-	}
-	return nil
-}
-
-func downloadAll(ctx context.Context, todo []Info, st Stores, f *Fetcher, busy Busy, waiting func(string), j *Job) error {
-	var mu sync.Mutex
-	next, fetched, missing := 0, 0, 0
-	take := func() (Info, bool) {
-		mu.Lock()
-		defer mu.Unlock()
-		if next >= len(todo) {
-			return Info{}, false
-		}
-		next++
-		return todo[next-1], true
-	}
-	var other error // another NABU program took over keeping pictures
-	var wg sync.WaitGroup
-	for w := 0; w < maxDownloads; w++ {
-		wg.Add(1)
-		go func(w int) {
-			defer wg.Done()
-			for {
-				// The second worker steps aside while someone is reading,
-				// so their pictures come first.
-				for w > 0 && busy != nil && busy() {
-					mu.Lock()
-					left := next < len(todo)
-					mu.Unlock()
-					if !left || !sleep(ctx, time.Second) {
-						return
-					}
-				}
-				mu.Lock()
-				stopped := other != nil
-				mu.Unlock()
-				if stopped {
-					return
-				}
-				info, ok := take()
-				if !ok {
-					return
-				}
-				for wait := 30 * time.Second; ; wait = minDur(wait*2, 10*time.Minute) {
-					data, err := f.Download(ctx, info.URL)
-					switch {
-					case err == nil:
-						mu.Lock()
-						if err := st.put(info, data); errors.Is(err, ErrOtherWriter) {
-							other = err
-						} else {
-							fetched++
-						}
-						mu.Unlock()
-					case errors.Is(err, ErrNotFound), errors.Is(err, ErrSkipped):
-						mu.Lock()
-						if err := st.Wiki.Put(info.Name, nil); errors.Is(err, ErrOtherWriter) {
-							other = err
-						} else {
-							missing++
-						}
-						mu.Unlock()
-					case ctx.Err() != nil:
-						return
-					case errors.Is(err, ErrBusy):
-						waiting("Wikimedia asked NABU to slow down; waiting")
-						continue // the fetcher waits as asked
-					default:
-						if strings.Contains(err.Error(), "pictures: ") { // other HTTP answers: skip this one
-							break
-						}
-						waiting("no connection to Wikimedia; trying again")
-						if !sleepOffline(ctx, f, wait) {
-							return
-						}
-						continue
-					}
-					break
-				}
-			}
-		}(w)
-	}
-	wg.Wait()
-	j.Fetched += fetched // only now, so progress reports never race with the workers
-	j.Missing += missing
-	if other != nil {
-		return other
-	}
-	return ctx.Err()
 }
 
 func sleep(ctx context.Context, d time.Duration) bool {
@@ -522,21 +412,24 @@ func Keep(ctx context.Context, names []string, st Stores, f *Fetcher, host strin
 			todo = append(todo, n)
 		}
 	}
-	j := &Job{}
+	p := newPipe(ctx, &Job{}, st, f, host, nil, nil, func(end int) {
+		if report != nil {
+			report(end, len(todo))
+		}
+	})
 	const step = 10 // small batches, so progress shows often
 	for i := 0; i < len(todo); i += step {
 		end := i + step
 		if end > len(todo) {
 			end = len(todo)
 		}
-		if err := fetchAll(ctx, todo[i:end], st, f, host, nil, func(string) {}, j); err != nil {
+		if err := p.submit(todo[i:end], end); err != nil {
+			p.stop()
 			st.Sync()
 			return err
 		}
-		if report != nil {
-			report(end, len(todo))
-		}
 	}
+	err := p.finish()
 	st.Sync()
-	return nil
+	return err
 }
