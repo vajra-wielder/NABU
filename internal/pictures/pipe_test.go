@@ -19,18 +19,16 @@ import (
 func TestPipeLeavesNoGaps(t *testing.T) {
 	const pics, took = 150, 30 * time.Millisecond
 	var mu sync.Mutex
-	inFlight, most, lookupsDuring, lookups, apiAtOnce := 0, 0, 0, 0, 0
+	inFlight, most, finished, apiAtOnce := 0, 0, 0, 0
+	var finishedAt []int // downloads finished when each lookup came
 	var srv *httptest.Server
 	srv = httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path == "/w/api.php" {
 			mu.Lock()
-			lookups++
+			finishedAt = append(finishedAt, finished)
 			apiAtOnce++
 			if apiAtOnce > 1 {
 				t.Error("two lookups at once")
-			}
-			if inFlight > 0 {
-				lookupsDuring++
 			}
 			mu.Unlock()
 			var pages []string
@@ -55,6 +53,7 @@ func TestPipeLeavesNoGaps(t *testing.T) {
 		w.Write([]byte("picture " + r.URL.Path))
 		mu.Lock()
 		inFlight--
+		finished++
 		mu.Unlock()
 	}))
 	defer srv.Close()
@@ -79,8 +78,15 @@ func TestPipeLeavesNoGaps(t *testing.T) {
 	if most > maxDownloads {
 		t.Fatalf("%d downloads at once", most)
 	}
-	if lookups != 3 || lookupsDuring < 2 {
-		t.Fatalf("%d lookups, %d of them while downloading; want the 2nd and 3rd during downloads", lookups, lookupsDuring)
+	// Each batch is looked up before the ones ahead of it are all
+	// downloaded: waiting for them would leave a slot idle.
+	if len(finishedAt) != 3 {
+		t.Fatalf("%d lookups for %d pictures", len(finishedAt), pics)
+	}
+	for k, done := range finishedAt[1:] {
+		if done >= (k+1)*apiBatch {
+			t.Fatalf("lookup %d waited for %d downloads (%v): a gap between batches", k+2, done, finishedAt)
+		}
 	}
 	t.Logf("%d pictures in %v (%v each, 2 at a time)", pics, spent.Round(time.Millisecond), took)
 }
