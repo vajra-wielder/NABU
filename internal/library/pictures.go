@@ -39,6 +39,50 @@ type picState struct {
 	prog    pictures.Progress
 	err     string
 	updated time.Time
+	pace    []paceSample // recent progress, for the time left
+}
+
+// paceSample is how many pictures a job had kept after how long running.
+type paceSample struct {
+	secs    float64
+	fetched int
+}
+
+// Pace is measured over the last half hour of running, at least ten
+// minutes of it: the job's whole life would count hours spent going back
+// over passes already done (after "download them again", say), when
+// little is fetched, and promise months.
+const (
+	paceWindow = 30 * 60
+	paceMin    = 10 * 60
+)
+
+// notePace keeps the samples of the last paceWindow, one a minute.
+func (ps *picState) notePace(j pictures.Job) {
+	if n := len(ps.pace); n > 0 {
+		last := ps.pace[n-1]
+		if j.Fetched < last.fetched || j.Seconds < last.secs {
+			ps.pace = nil // a different job
+		} else if j.Seconds-last.secs < 60 {
+			return
+		}
+	}
+	ps.pace = append(ps.pace, paceSample{j.Seconds, j.Fetched})
+	for len(ps.pace) > 2 && j.Seconds-ps.pace[1].secs >= paceWindow {
+		ps.pace = ps.pace[1:]
+	}
+}
+
+// perHour is the recent pace, or 0 before there is enough to tell.
+func (ps *picState) perHour() int {
+	if len(ps.pace) < 2 {
+		return 0
+	}
+	a, b := ps.pace[0], ps.pace[len(ps.pace)-1]
+	if b.secs-a.secs < paceMin {
+		return 0
+	}
+	return int(float64(b.fetched-a.fetched) / (b.secs - a.secs) * 3600)
 }
 
 // PicStatus is a wiki's offline pictures, for display.
@@ -54,7 +98,7 @@ type PicStatus struct {
 	Shared   int // pictures from Commons, shared by every language
 	SBytes   int64
 	ETA      time.Duration
-	PerHour  int
+	PerHour  int   // pictures an hour, over the last half hour of running
 	English  bool  // shows English's pictures and keeps none of its own
 	Used     int64 // room all pictures take
 	Limit    int64 // room they may take (0: no limit)
@@ -86,6 +130,7 @@ func (l *Library) PictureStatus(db string) PicStatus {
 	ps := l.pj.state[db]
 	if ps != nil {
 		s.State, s.Err, s.Waiting = ps.state, ps.err, ps.prog.Waiting
+		s.PerHour = ps.perHour()
 		if ps.state == PicRunning {
 			jj := ps.prog.Job
 			j = &jj
@@ -107,9 +152,6 @@ func (l *Library) PictureStatus(db string) PicStatus {
 			default:
 				s.State = PicPaused
 			}
-		}
-		if j.Seconds > 60 && j.Fetched > 0 {
-			s.PerHour = int(float64(j.Fetched) / j.Seconds * 3600)
 		}
 		// Time left: the pictures still to come (the estimate for this
 		// wiki, up to the room set aside) at the pace so far. None while
@@ -454,6 +496,7 @@ func (l *Library) picReport(db string, p pictures.Progress) {
 	l.pj.mu.Lock()
 	if ps := l.pj.state[db]; ps != nil {
 		ps.prog, ps.updated = p, time.Now()
+		ps.notePace(p.Job)
 	}
 	l.pj.mu.Unlock()
 }
