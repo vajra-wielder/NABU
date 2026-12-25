@@ -314,6 +314,7 @@ func cmdPictures(args []string) error {
 		pictures.Lead: "the main picture of each article", pictures.All: "every picture"}[mode])
 	tick := time.NewTicker(2 * time.Second)
 	defer tick.Stop()
+	shown, said := 0, ""
 	for {
 		select {
 		case <-ctx.Done():
@@ -322,23 +323,24 @@ func cmdPictures(args []string) error {
 		case <-tick.C:
 		}
 		st := lib.PictureStatus(db)
-		pct := st.Percent()
-		// Most pictures are Commons ones, kept in the shared store.
-		line := fmt.Sprintf("\r  %5.1f%%  %d pictures, %s", pct, st.Pictures+st.Shared, update.HumanBytes(st.Bytes+st.SBytes))
-		if st.Want > 0 && !st.English {
-			line = fmt.Sprintf("\r  %5.1f%%  %d of about %d pictures, %s", pct, st.Pictures+st.Shared, st.Want, update.HumanBytes(st.Bytes+st.SBytes))
+		// A reason to wait goes on a line of its own, once, with the
+		// time; the progress line only says that it waits.
+		if st.Waiting != said {
+			said = st.Waiting
+			if said != "" {
+				fmt.Printf("\r%-*s\r  %s %s\n", shown, "", time.Now().Format("15:04"), said)
+				shown = 0
+			}
 		}
-		if passes := len(pictures.Tiers); st.Total > 0 && st.Done < st.Total {
-			per := st.Total / passes // bundles in the dump
-			line += fmt.Sprintf(" · pass %d of %d, bundle %d of %d", st.Done/per+1, passes, st.Done%per, per)
+		line := pictureLine(st)
+		if said != "" {
+			line += ", waiting"
 		}
-		if st.ETA > 0 {
-			line += fmt.Sprintf(", about %v left", st.ETA.Round(time.Minute))
+		// Shorter than the last line: blank out what is left of it.
+		fmt.Printf("\r%-*s", shown, line)
+		if len(line) > shown {
+			shown = len(line)
 		}
-		if st.Waiting != "" {
-			line += " (" + st.Waiting + ")"
-		}
-		fmt.Printf("%-100s", line)
 		switch st.State {
 		case library.PicDone:
 			fmt.Println("\nDone.")
@@ -348,6 +350,25 @@ func cmdPictures(args []string) error {
 			return errors.New(st.Err)
 		}
 	}
+}
+
+// pictureLine is the picture download's progress, short enough for a
+// window 80 characters wide.
+func pictureLine(st library.PicStatus) string {
+	// Most pictures are Commons ones, kept in the shared store.
+	have := int64(st.Pictures + st.Shared)
+	line := fmt.Sprintf("  %.1f%%  %s pictures", st.Percent(), humanInt(have))
+	if st.Want > 0 && !st.English {
+		line = fmt.Sprintf("  %.1f%%  %s of ~%.1fM pictures", st.Percent(), humanInt(have), float64(st.Want)/1e6)
+	}
+	line += ", " + update.HumanBytes(st.Bytes+st.SBytes)
+	if passes := len(pictures.Tiers); st.Total > 0 && st.Done < st.Total {
+		line += fmt.Sprintf(", pass %d/%d", st.Done/(st.Total/passes)+1, passes)
+	}
+	if st.ETA > 0 {
+		line += ", " + strings.TrimPrefix(timer.Left(st.ETA), "about ") + " left"
+	}
+	return line
 }
 
 // cmdCopy copies NABU (the parts asked for) into another folder.

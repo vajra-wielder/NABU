@@ -11,6 +11,7 @@ import (
 
 	"github.com/vajra-wielder/nabu/internal/essentials"
 	"github.com/vajra-wielder/nabu/internal/pictures"
+	"github.com/vajra-wielder/nabu/internal/plan"
 	"github.com/vajra-wielder/nabu/internal/sysutil"
 )
 
@@ -155,7 +156,7 @@ func (l *Library) PictureStatus(db string) PicStatus {
 			}
 		}
 		if b := l.newest(db); b != nil {
-			lead, all := pictures.Estimate(db, b.Status().Articles, s.English)
+			lead, all := pictures.Estimate(db, RealArticles(db, b.Status().Articles), s.English)
 			s.Want = lead.Pictures
 			if j.Mode == pictures.All {
 				s.Want = all.Pictures
@@ -202,6 +203,21 @@ func (s PicStatus) Percent() float64 {
 		return 100 * float64(s.Done) / float64(s.Total)
 	}
 	return 0
+}
+
+// RealArticles is how many articles a wiki has, without redirects: the
+// picture estimates are per article. The title index counts every name
+// in the main namespace, redirects included (English: 19.4 million names,
+// 7.3 million articles). The ten wikis NABU offers have their counts in
+// plan; for any other, redirects are taken as more than half the names,
+// as in English.
+func RealArticles(db string, names int64) int64 {
+	for _, w := range plan.Wikis {
+		if w.DB == db {
+			return w.Articles
+		}
+	}
+	return names * 3 / 8
 }
 
 // EnglishDB is English Wikipedia (a variable so tests can stand in for it).

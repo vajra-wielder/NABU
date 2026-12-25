@@ -117,3 +117,61 @@ func TestPipeStops(t *testing.T) {
 		}
 	}
 }
+
+// One picture whose connection always breaks, while Wikimedia answers
+// the rest, does not hold a slot: it is tried a few times and left for
+// next time (not marked missing), and the others are kept.
+func TestPipeLeavesABrokenPicture(t *testing.T) {
+	defer func(d time.Duration) { retrySoon = d }(retrySoon)
+	retrySoon = 10 * time.Millisecond
+	tries := 0
+	var mu sync.Mutex
+	var srv *httptest.Server
+	srv = httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/w/api.php" {
+			var pages []string
+			for _, title := range strings.Split(r.URL.Query().Get("titles"), "|") {
+				pages = append(pages, fmt.Sprintf(`{"title":%q,"imageinfo":[{"mime":"image/jpeg","thumburl":"%s/thumb/%s"}]}`,
+					title, srv.URL, strings.TrimPrefix(title, "File:")))
+			}
+			w.Write([]byte(`{"query":{"pages":[` + strings.Join(pages, ",") + `]}}`))
+			return
+		}
+		if strings.HasSuffix(r.URL.Path, "/Broken.jpg") {
+			mu.Lock()
+			tries++
+			mu.Unlock()
+			panic(http.ErrAbortHandler) // the connection breaks
+		}
+		time.Sleep(5 * time.Millisecond)
+		w.Write([]byte("picture " + r.URL.Path))
+	}))
+	defer srv.Close()
+	srv.Config.ErrorLog = nil
+	st, _ := Open(filepath.Join(t.TempDir(), "testwiki"))
+	defer st.Close()
+	names := []string{"Broken.jpg"}
+	for i := 0; i < 20; i++ {
+		names = append(names, fmt.Sprintf("P%d.jpg", i))
+	}
+	j := &Job{}
+	done := make(chan error)
+	go func() {
+		done <- fetchAll(context.Background(), names, Stores{Wiki: st}, NewFetcher(srv.Client(), "NABU/test"),
+			strings.TrimPrefix(srv.URL, "https://"), nil, nil, j)
+	}()
+	select {
+	case err := <-done:
+		if err != nil {
+			t.Fatal(err)
+		}
+	case <-time.After(20 * time.Second):
+		t.Fatal("a broken picture held the download")
+	}
+	if j.Fetched != 20 || j.Missing != 0 || tries < giveUp { // the transport may retry a broken connection itself
+		t.Fatalf("kept %d, missing %d, broken one tried %d times", j.Fetched, j.Missing, tries)
+	}
+	if st.Has("Broken.jpg") {
+		t.Fatal("the broken picture was marked missing; it should be tried next time")
+	}
+}

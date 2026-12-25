@@ -36,7 +36,8 @@ type pipe struct {
 	order  []*pbatch       // given and not yet done, oldest first
 	flight map[string]bool // names given and not yet kept
 	err    error
-	closed bool // batches is closed
+	closed bool   // batches is closed
+	said   string // the reason for waiting last reported
 
 	batches chan *pbatch
 	dl      chan pitem
@@ -116,9 +117,10 @@ func (p *pipe) submit(names []string, mark int) error {
 	}
 }
 
-// waiting reports why the pipe waits.
+// waiting reports why the pipe waits; "" once it goes on.
 func (p *pipe) waiting(why string) {
 	p.mu.Lock()
+	p.said = why
 	pr := Progress{Job: *p.j, Waiting: why}
 	p.mu.Unlock()
 	p.report(pr)
@@ -204,7 +206,7 @@ func (p *pipe) resolver() {
 	defer close(p.dl)
 	for b := range p.batches {
 		var infos map[string]Info
-		for wait := 30 * time.Second; ; wait = minDur(wait*2, 10*time.Minute) {
+		for try, wait := 1, 30*time.Second; ; try, wait = try+1, minDur(wait*2, 10*time.Minute) {
 			var err error
 			infos, err = p.f.Resolve(p.ctx, p.host, b.names)
 			if err == nil {
@@ -213,13 +215,29 @@ func (p *pipe) resolver() {
 			if p.ctx.Err() != nil {
 				return
 			}
-			p.waiting("no connection to Wikimedia; trying again")
-			if !sleepOffline(p.ctx, p.f, wait) {
+			if errors.Is(err, ErrBusy) {
+				p.waiting("Wikimedia asked NABU to slow down; waiting")
+				continue // the fetcher waits as asked
+			}
+			if !p.trouble("looking up pictures", err, &wait) {
 				return
+			}
+			if try >= giveUp && p.f.Online() {
+				infos = nil // this batch's trouble: on to the next, these come next time
+				break
 			}
 		}
 		var todo []Info
 		p.mu.Lock()
+		if infos == nil {
+			for _, name := range b.names {
+				delete(p.flight, name)
+			}
+			b.resolved = true
+			p.advance()
+			p.mu.Unlock()
+			continue
+		}
 		for _, name := range b.names {
 			info, ok := infos[Normalize(name)]
 			if !ok || info.Missing || info.Skip {
@@ -257,7 +275,7 @@ func (p *pipe) downloader(w int) {
 				return
 			}
 		}
-		for wait := 30 * time.Second; ; wait = minDur(wait*2, 10*time.Minute) {
+		for try, wait := 1, 30*time.Second; ; try, wait = try+1, minDur(wait*2, 10*time.Minute) {
 			data, err := p.f.Download(p.ctx, it.info.URL)
 			switch {
 			case err == nil:
@@ -273,13 +291,14 @@ func (p *pipe) downloader(w int) {
 			case errors.Is(err, ErrBusy):
 				p.waiting("Wikimedia asked NABU to slow down; waiting")
 				continue // the fetcher waits as asked
+			case strings.Contains(err.Error(), "pictures: "): // other HTTP answers: skip this one
+				p.keep <- pkept{pitem: it, skip: true}
 			default:
-				if strings.Contains(err.Error(), "pictures: ") { // other HTTP answers: skip this one
-					p.keep <- pkept{pitem: it, skip: true}
+				if try >= giveUp && p.f.Online() {
+					p.keep <- pkept{pitem: it, skip: true} // this picture's trouble
 					break
 				}
-				p.waiting("no connection to Wikimedia; trying again")
-				if !sleepOffline(p.ctx, p.f, wait) {
+				if !p.trouble("downloading "+it.info.Name, err, &wait) {
 					return
 				}
 				continue
@@ -287,6 +306,31 @@ func (p *pipe) downloader(w int) {
 			break
 		}
 	}
+}
+
+// giveUp is how many times a picture (or a batch of lookups) is tried
+// while Wikimedia answers other requests: then it is left for next time,
+// rather than holding a download slot.
+const giveUp = 3
+
+// retrySoon is the wait before trying such a request again.
+var retrySoon = 5 * time.Second
+
+// trouble waits after a failed request and tells why. While Wikimedia
+// answers other requests the failure is this request's, and it is tried
+// again soon; otherwise the connection is gone, and the waits grow. It
+// returns false once the pipe is stopped.
+func (p *pipe) trouble(what string, err error, wait *time.Duration) bool {
+	if p.f.Online() {
+		*wait = 30 * time.Second // the connection is fine: no growing waits
+		return sleep(p.ctx, retrySoon)
+	}
+	why := err.Error()
+	if len(why) > 80 {
+		why = why[len(why)-80:]
+	}
+	p.waiting("no connection to Wikimedia (" + what + ": " + why + "); trying again in " + wait.Round(time.Second).String())
+	return sleepOffline(p.ctx, p.f, *wait)
 }
 
 // keeper shrinks and stores the pictures, one at a time.
@@ -320,9 +364,13 @@ func (p *pipe) keeper() {
 			}
 			p.kept(k.b, k.info.Name)
 		}
+		cleared := err == nil && !k.skip && p.said != ""
 		p.mu.Unlock()
 		if err != nil {
 			p.fail(err)
+		}
+		if cleared {
+			p.waiting("") // going again
 		}
 	}
 }

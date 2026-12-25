@@ -67,6 +67,7 @@ type Fetcher struct {
 	rateNext time.Time // when the bytes sent so far are "paid for"
 	pause    time.Time // Wikimedia asked to wait until then
 	backoff  time.Duration
+	answered time.Time // when Wikimedia last answered anything
 
 	apiMu   sync.Mutex // one API request at a time
 	batchMu sync.Mutex
@@ -146,7 +147,22 @@ func (f *Fetcher) get(ctx context.Context, u string) (*http.Response, error) {
 		return nil, err
 	}
 	req.Header.Set("User-Agent", f.UserAgent)
-	return f.Client.Do(req)
+	resp, err := f.Client.Do(req)
+	if err == nil {
+		f.mu.Lock()
+		f.answered = time.Now()
+		f.mu.Unlock()
+	}
+	return resp, err
+}
+
+// Online tells whether Wikimedia answered in the last minute: when it
+// did, a request that fails is that request's trouble (one picture
+// that cannot be fetched), not a lost connection.
+func (f *Fetcher) Online() bool {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return time.Since(f.answered) < time.Minute
 }
 
 // Resolve asks the wiki's API where pictures are, 50 at a time.
